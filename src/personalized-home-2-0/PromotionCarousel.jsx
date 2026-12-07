@@ -3,7 +3,7 @@ import { X } from "./icons";
 import "./promotion-carousel.css";
 import { createPromotionClock } from "./promotion-clock";
 
-export function PromotionCarousel({ items = [], onAction, onClose, paused = false }) {
+export function PromotionCarousel({ items = [], onClose, paused = false }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const cardRef = useRef(null);
   const progressRefs = useRef([]);
@@ -118,9 +118,6 @@ export function PromotionCarousel({ items = [], onAction, onClose, paused = fals
           <h2>{item.title}</h2>
           <p>{item.description}</p>
         </div>
-        <button type="button" className="primary-button" onClick={() => onAction?.(item)}>
-          {item.action}
-        </button>
       </div>
     </article>
   );

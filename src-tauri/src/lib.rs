@@ -1,4 +1,3 @@
-mod shockwave;
 pub mod audio_visualizer;
 
 #[cfg(target_os = "macos")]
@@ -208,7 +207,7 @@ fn record_swipe_trace(records: Vec<serde_json::Value>) -> Result<(), String> {
     Ok(())
 }
 
-const APP_ICON_BYTES: [&[u8]; 10] = [
+const APP_ICON_BYTES: [&[u8]; 17] = [
     include_bytes!("../../public/personalized-home-2-0/asset/images/app-icons-dock/1.png"),
     include_bytes!("../../public/personalized-home-2-0/asset/images/app-icons-dock/2.png"),
     include_bytes!("../../public/personalized-home-2-0/asset/images/app-icons-dock/3.png"),
@@ -219,6 +218,13 @@ const APP_ICON_BYTES: [&[u8]; 10] = [
     include_bytes!("../../public/personalized-home-2-0/asset/images/app-icons-dock/8.png"),
     include_bytes!("../../public/personalized-home-2-0/asset/images/app-icons-dock/9.png"),
     include_bytes!("../../public/personalized-home-2-0/asset/images/app-icons-dock/10.png"),
+    include_bytes!("../../public/personalized-home-2-0/asset/images/app-icons-dock/11.png"),
+    include_bytes!("../../public/personalized-home-2-0/asset/images/app-icons-dock/12.png"),
+    include_bytes!("../../public/personalized-home-2-0/asset/images/app-icons-dock/13.png"),
+    include_bytes!("../../public/personalized-home-2-0/asset/images/app-icons-dock/14.png"),
+    include_bytes!("../../public/personalized-home-2-0/asset/images/app-icons-dock/15.png"),
+    include_bytes!("../../public/personalized-home-2-0/asset/images/app-icons-dock/16.png"),
+    include_bytes!("../../public/personalized-home-2-0/asset/images/app-icons-dock/17.png"),
 ];
 
 #[tauri::command]
@@ -286,7 +292,7 @@ fn install_trackpad_phases(window: tauri::WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![update_glass, set_window_appearance, page_switch_haptic, record_swipe_trace, set_app_icon, shockwave::capture_shockwave_content, audio_visualizer::audio_visualizer_start, audio_visualizer::audio_visualizer_sample, audio_visualizer::audio_visualizer_stop, audio_visualizer::audio_visualizer_output])
+        .invoke_handler(tauri::generate_handler![update_glass, set_window_appearance, page_switch_haptic, record_swipe_trace, set_app_icon, audio_visualizer::audio_visualizer_start, audio_visualizer::audio_visualizer_sample, audio_visualizer::audio_visualizer_stop, audio_visualizer::audio_visualizer_output])
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())

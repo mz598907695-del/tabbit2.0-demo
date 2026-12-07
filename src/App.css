@@ -37,8 +37,10 @@ svg { width: 17px; height: 17px; stroke-width: 1.9; }
 }
 .glass-surface.mode-horizontal { background: rgba(255,255,255,var(--glass-veil, 0)); }
 .container-fill { position: absolute; inset: 0; overflow:hidden; pointer-events: none; }
-.window-theme-fill { position:absolute; inset:0; background:var(--window-theme-fill,rgba(242,247,255,.1)); }
+.window-theme-fill { position:absolute; inset:0; background:var(--window-theme-gradient); }
 .container-fill::after { content:""; position:absolute; inset:0; background:var(--nine-color-bg-global-mask); }
+html:not([data-window-fill-mode="wallpaper"]) .container-fill::after { display:none; }
+html[data-window-fill-mode="wallpaper"] .window-theme-fill { background:var(--window-theme-fill); }
 .container-wallpaper-background { position:absolute; inset:0; }
 .window-wallpaper-canvas { position:absolute; left:var(--wallpaper-canvas-left,0px); top:var(--wallpaper-canvas-top,0px); width:var(--wallpaper-canvas-width,100%); height:var(--wallpaper-canvas-height,100%); }
 .container-wallpaper-background::after { content:""; position:absolute; inset:0; -webkit-backdrop-filter:blur(30px); backdrop-filter:blur(30px); }
@@ -203,7 +205,9 @@ html[data-mode="dark"] img[data-site="trickle"] { content:url('/site-icons/trick
 html[data-mode="dark"] img[data-site="nio"] { content:url('/site-icons/nio-dark.png?v=de3944865dc2'); }
 html[data-mode="dark"] img[data-site="dji"] { content:url('/site-icons/dji-dark.png?v=414b06bf01be'); }
 html[data-mode="dark"] img[data-site="pinterest"] { content:url('/site-icons/pinterest-dark.png?v=c7b46dff682a'); }
-.new-tab-page-icon { display:block; background:var(--nine-color-text-title); -webkit-mask:url('./assets/new-tab.svg') center / contain no-repeat; mask:url('./assets/new-tab.svg') center / contain no-repeat; }
+.new-tab-page-icon { display:block; background:var(--tab-theme-color, #a3a3a3); -webkit-mask:url('./assets/new-tab-favicon.svg') center / contain no-repeat; mask:url('./assets/new-tab-favicon.svg') center / contain no-repeat; }
+html[data-default-tab-icon="true"] .new-tab-page-icon { background:#000; }
+html[data-default-tab-icon="true"][data-mode="dark"] .new-tab-page-icon { background:#fff; }
 .bookmark-tab-icon { color:var(--nine-color-text-title); }
 .tab-title { overflow: hidden; text-overflow: ellipsis; font-size: var(--font-size-12); }
 .horizontal-tab.active .tab-title, .brand-group-heading.active .tab-title { font-weight: 500; color: var(--color-text-1); }

@@ -1,4 +1,6 @@
 @scope (.personalized-home) {
+:scope:has(.tb-composer-wrap[data-inline-panel="add"]) .corner-promotion { visibility:hidden;pointer-events:none; }
+.aiw-shell:not(.has-home-wallpaper):not(.has-content) { background:var(--newtab-page-gradient); }
 .uploaded-wallpaper-background {
   position: absolute;
   inset: 0;

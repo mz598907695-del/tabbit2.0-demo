@@ -33,8 +33,10 @@ export function ThemePanel({
   onAppearance,
   spaceColor = '#f2f7ff',
   onSpaceColor,
-  frameTint = 50,
+  frameTint = 80,
   onFrameTint,
+  frameStrength = 20,
+  onFrameStrength,
   onFrameClear,
   wallpaperLibrary,
   onUploadWallpaper,
@@ -276,7 +278,7 @@ export function ThemePanel({
               </button>
             </div>
           </section>
-          <fieldset className="overlay-settings-group overlay-frame-settings" disabled={gallerySelected} aria-labelledby={`${panelId}-glass-heading`}>
+          <fieldset className="overlay-settings-group overlay-frame-settings" aria-labelledby={`${panelId}-glass-heading`}>
             <div className="overlay-settings-group-heading">
               <h3 id={`${panelId}-glass-heading`}>主框架效果</h3>
               <button
@@ -285,7 +287,8 @@ export function ThemePanel({
                 aria-label="重置主框架效果"
                 title="重置主框架效果"
                 onClick={() => {
-                  const defaultTint = resolvedAppearance === 'dark' ? 40 : 60;
+                  const defaultTint = 80;
+                  onFrameStrength?.(20);
                   onFrameTint?.(defaultTint, { clear:false, preset:true, reset:true });
                 }}
               >
@@ -302,7 +305,35 @@ export function ThemePanel({
               />
               <div className="overlay-frame-divider" aria-hidden="true" />
               <div className="overlay-opacity-setting">
-                <label className="overlay-setting-label" htmlFor={`${panelId}-opacity`}>浓度</label>
+                <div className="overlay-slider-heading">
+                  <label className="overlay-setting-label" htmlFor={`${panelId}-strength`}>饱和度</label>
+                  <output htmlFor={`${panelId}-strength`} aria-label="饱和度当前值">{Number(frameStrength.toFixed(2))}%</output>
+                </div>
+                <div className="overlay-range-control" style={{
+                  "--overlay-range-value": `${frameStrength}%`,
+                  "--overlay-range-negative-value": `${-frameStrength}%`,
+                  "--overlay-range-edge-correction": `${frameStrength * 0.04}px`,
+                }}>
+                  <input
+                    id={`${panelId}-strength`}
+                    disabled={gallerySelected}
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value={frameStrength}
+                    onChange={event => onFrameStrength?.(Number(event.target.value))}
+                    aria-label="主框架饱和度"
+                    aria-valuetext={`${frameStrength}%`}
+                  />
+                  <span className="overlay-range-thumb" aria-hidden="true" />
+                </div>
+              </div>
+              <div className="overlay-opacity-setting">
+                <div className="overlay-slider-heading">
+                  <label className="overlay-setting-label" htmlFor={`${panelId}-opacity`}>透明度</label>
+                  <output htmlFor={`${panelId}-opacity`} aria-label="透明度当前值">{Number(frameSlider.toFixed(2))}%</output>
+                </div>
                 <div className="overlay-range-control" style={{
                   "--overlay-range-value": `${frameSlider}%`,
                   "--overlay-range-negative-value": `${-frameSlider}%`,
@@ -310,13 +341,14 @@ export function ThemePanel({
                 }}>
                   <input
                     id={`${panelId}-opacity`}
+                    disabled={gallerySelected}
                     type="range"
                     min="0"
                     max="100"
-                    step="any"
+                    step="1"
                     value={frameSlider}
                     onChange={event => onFrameTint?.(sliderToFillOpacity(Number(event.target.value)))}
-                    aria-label="主框架染色浓度"
+                    aria-label="主框架透明度"
                     aria-valuetext={`${Number(frameSlider.toFixed(2))}%`}
                   />
                   <span className="overlay-range-thumb" aria-hidden="true" />

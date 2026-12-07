@@ -115,7 +115,6 @@
   }
 }
 
-.tb-composer-wrap[data-mode-switch-instant] > .tb-composer-frame::before { transition:none; }
 @media (prefers-reduced-motion:reduce) {
   .tb-composer-surface,.tb-composer-wrap > .tb-composer-frame::before { transition:none; }
 }

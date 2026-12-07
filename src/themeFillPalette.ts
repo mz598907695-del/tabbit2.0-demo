@@ -7,12 +7,32 @@ export type FillPalette = Record<string, Record<FillMode, FillValue>>;
 export const THEME_FILL_PALETTE_KEY = 'tabbit-theme-fill-palette-v1';
 export const THEME_FILL_PALETTE_EVENT = 'tabbit-theme-fill-palette-changed';
 export const THEME_FILL_PREVIEW_EVENT = 'tabbit-theme-fill-preview';
+export const FILL_CONTROLS_KEY = 'tabbit-window-fill-controls-v2';
+type FillControls = { opacity?:number; strength?:number;  };
+
+export function readFillControls():FillControls {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FILL_CONTROLS_KEY) || '{}');
+    const controls:FillControls = {};
+    for (const key of ['opacity','strength'] as const) {
+      if (typeof saved?.[key] === 'number' && Number.isFinite(saved[key])) controls[key] = Math.max(0,Math.min(100,saved[key]));
+    }
+    return controls;
+  } catch { return {}; }
+}
+
+function saveFillControl(key:'opacity' | 'strength', value:number) {
+  const controls = readFillControls();
+  controls[key] = Math.max(0,Math.min(100,value));
+  localStorage.setItem(FILL_CONTROLS_KEY, JSON.stringify(controls));
+  window.dispatchEvent(new Event(THEME_FILL_PALETTE_EVENT));
+}
 export const isFillColor = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 export const DEFAULT_FILL_PALETTE: FillPalette = fillDefaults;
 
-// Displayed slider percentages map to the authored 20–80% alpha range.
-export const sliderToFillOpacity = (value:number) => 20 + Math.max(0, Math.min(100, value)) * 0.6;
-export const fillOpacityToSlider = (value:number) => Math.max(0, Math.min(100, (value - 20) / 0.6));
+// Displayed percentages directly match the fill alpha percentage.
+export const sliderToFillOpacity = (value:number) => Math.max(0, Math.min(100, value));
+export const fillOpacityToSlider = (value:number) => Math.max(0, Math.min(100, value));
 
 export function readFillPalette(storage: Pick<Storage, 'getItem'> = localStorage): FillPalette {
   let saved: Record<string, Partial<Record<FillMode, string | Partial<FillValue>>>> = {};
@@ -34,19 +54,47 @@ export function readFillPalette(storage: Pick<Storage, 'getItem'> = localStorage
 // Theme identity stays canonical; only the independent window fill changes.
 export function resolveFillColor(color: string, mode: FillMode, palette: FillPalette): string {
   const preset = spaceColors.find(item => item.tintColor === color.toLowerCase());
-  return preset ? palette[preset.name][mode].color : color;
+  const entry = preset ? palette[preset.name][mode] : undefined;
+  const source = entry?.color ?? color;
+  return mixFillColor(source,mode,resolveFillStrength());
 }
 
-export function resolveFillOpacity(color:string, mode:FillMode, palette:FillPalette, fallback:number):number {
-  const preset = spaceColors.find(item => item.tintColor === color.toLowerCase());
-  return preset ? palette[preset.name][mode].opacity : fallback;
+function mixFillColor(source:string, mode:FillMode, value:number):string {
+  const strength = Math.max(0,Math.min(100,value)) / 100;
+  const base = mode === 'light' ? [250,250,250] : [34,33,34];
+  return '#' + [1,3,5].map((offset,index) => Math.round(base[index] + (parseInt(source.slice(offset, offset + 2),16) - base[index]) * strength).toString(16).padStart(2,'0')).join('');
 }
 
-export function updateFillOpacity(color:string, mode:FillMode, opacity:number) {
-  const preset = spaceColors.find(item => item.tintColor === color.toLowerCase());
-  if (!preset) return;
-  const palette = readFillPalette();
-  palette[preset.name][mode].opacity = Math.max(0, Math.min(100, opacity));
-  localStorage.setItem(THEME_FILL_PALETTE_KEY, JSON.stringify(palette));
-  window.dispatchEvent(new Event(THEME_FILL_PALETTE_EVENT));
+/** Flatten the full-strength, fully opaque theme under the full authored mask.
+ * Strength subsequently mixes these flattened endpoints toward the mode neutral.
+ * The result does not depend on either saved opacity slider. */
+export function computeMergedGradient(source:string, mode:FillMode, strength=100) {
+  const overlay=mode==='light'?245:26;
+  const alphas=mode==='light'?[.85,.1]:[.7,.2];
+  const stops=alphas.map(alpha=>{
+    const hex='#'+[1,3,5].map(offset=>Math.round(overlay*alpha+parseInt(source.slice(offset,offset+2),16)*(1-alpha)).toString(16).padStart(2,'0')).join('');
+    return mixFillColor(hex,mode,strength);
+  });
+  return {top:stops[0],bottom:stops[1]};
+}
+
+export function resolveMergedGradient(color:string, mode:FillMode, palette:FillPalette) {
+  const preset=spaceColors.find(item=>item.tintColor===color.toLowerCase());
+  return computeMergedGradient(preset?palette[preset.name][mode].color:color,mode,resolveFillStrength());
+}
+
+export function resolveFillStrength():number {
+  return readFillControls().strength ?? 20;
+}
+
+export function updateFillStrength(strength:number) {
+  saveFillControl('strength', strength);
+}
+
+export function resolveFillOpacity(_color:string, _mode:FillMode, _palette:FillPalette, _fallback:number):number {
+  return readFillControls().opacity ?? 80;
+}
+
+export function updateFillOpacity(opacity:number) {
+  saveFillControl('opacity', opacity);
 }

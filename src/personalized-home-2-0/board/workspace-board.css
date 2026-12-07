@@ -129,9 +129,6 @@
 .home-feed:has(.workspace-board:not([hidden]) .board-empty) { flex: 1; }
 .workspace-board:not([hidden]):has(.board-empty) { display: flex; flex: 1; min-height: 160px; }
 .board-grid:has(.board-empty) { display: grid; place-items: center; height: auto !important; min-height: 160px; }
-.board-empty { display: grid; place-items: center; padding: 24px; }
-.board-empty button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; font-size: 12px; border-radius: 20px; padding: 8px 16px; background: var(--surface); color: var(--text); border: .5px solid var(--border); }
-.board-empty button:hover { background: var(--segmented); }
 .board-batch-toolbar {
   position: absolute;
   z-index: 24;

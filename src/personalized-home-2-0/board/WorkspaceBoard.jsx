@@ -1,5 +1,6 @@
 import { NameDialog } from '../StandardDialog';
 import './curated-desktop.css';
+import HomeEmptyBoardGuide from './HomeEmptyBoardGuide';
 import { importedAICardSize, validateAICardPackage } from './ai-card-import';
 import { BOARD_STORAGE } from './state';
 import { createFrameBatch } from './frame-batch';
@@ -479,7 +480,7 @@ export default function WorkspaceBoard({ref,page,pages,onPageChange,onInitialize
           onRemove={()=>removeFromTile(item)} onResizeStart={event=>startDrag(event,item,'resize')}
           onResize={(size,axis)=>resize(item,size,axis)}/>;
       })}
-      {showEmptyHint&&!page.items.length&&<div className="board-empty"><button type="button" onClick={()=>setLibrary(true)}><Plus size={16} aria-hidden="true"/>添加</button></div>}
+      {showEmptyHint&&!page.items.length&&<HomeEmptyBoardGuide onAddItem={()=>setLibrary(true)}/>}
     </div>
     {visible&&editing&&toolbarHost&&!overlayBlocked&&!library&&!editor&&!confirm&&createPortal(<div className="board-batch-toolbar" role="group" aria-label="批量编辑">
       <span>批量编辑</span>

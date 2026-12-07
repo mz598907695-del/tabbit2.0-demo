@@ -369,9 +369,6 @@ export function PromotionInlineCarousel({ items = [], onAction, onClose, paused 
               <X size={16} strokeWidth={1.8} aria-hidden="true" />
             </button>
           </div>
-          <button type="button" className="promotion-inline-action" onClick={() => onAction?.(item)}>
-            {item.inlineAction || item.action || "查看活动"}
-          </button>
         </div>
       </div>
     </article>

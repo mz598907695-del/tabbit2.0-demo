@@ -1,8 +1,8 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import WorkspaceListDivider from './WorkspaceListDivider';
-import ReflectiveMembershipCard from './ReflectiveMembershipCard';
+import MembershipPreviewCard, {MEMBERSHIP_TIERS} from './MembershipPreviewCard';
 import './workspace-files.css';
-import { ArrowUp, ArrowDown, Zap } from 'lucide-react';
+import { ArrowUp, ArrowDown } from 'lucide-react';
 import './workspace-usage.css';
 
 const USAGE_ROWS = [
@@ -11,7 +11,8 @@ const USAGE_ROWS = [
 ];
 const ORDERS = [['TB202610230001', '2026/10/23'], ['TB202609230001', '2026/09/23']];
 
-export default function WorkspaceUsage({ filter, onPlans, onPurchaseCoupons, onUsageRecords, wallpaper }) {
+export default function WorkspaceUsage({ filter, onPlans, onPurchaseCoupons, onUsageRecords }) {
+  const [previewTier,setPreviewTier]=useState('standard');
   if (filter === 'coupons') return <section className="aiwu-empty" aria-label="重置券空状态">
     <span className="aiwu-empty-icon" aria-hidden="true"/>
     <div className="aiwu-empty-copy"><h2>暂无重置券</h2><p>购买重置券，随时开启新的用量周期。</p></div>
@@ -24,18 +25,8 @@ export default function WorkspaceUsage({ filter, onPlans, onPurchaseCoupons, onU
     </tbody></table></div>
   </section>;
   return <div className="aiwu-membership-content">
-    <ReflectiveMembershipCard className="aiwu-card aiwu-membership-card" wallpaper={wallpaper}>
-      <div className="aiwu-membership-top">
-        <div className="aiwu-plan-copy"><span className="aiwu-membership-logo" role="img" aria-label="Tabbit"/><h2>标准版</h2><p>标准方案，包含基础会员用量与会员能力</p></div>
-      </div>
-      <button className="aiwu-upgrade" onClick={onPlans}><Zap size={16} fill="currentColor" strokeWidth={0} aria-hidden="true"/>立即升级</button>
-      <div className="aiwu-card-divider"/>
-      <div className="aiwu-quota">
-        <h3>本周剩余用量</h3>
-        <div className="aiwu-quota-meta"><span>1天16小时后重置</span><strong>剩余 100%</strong></div>
-        <div className="aiwu-progress" role="meter" aria-label="本周剩余用量" aria-valuemin={0} aria-valuemax={100} aria-valuenow={100}><span style={{ width:'100%' }}/></div>
-      </div>
-    </ReflectiveMembershipCard>
+    <MembershipPreviewCard tier={previewTier} onPlans={onPlans} onPurchaseCoupons={onPurchaseCoupons}/>
+    <div className="membership-tier-switch" role="group" aria-label="会员档位预览">{MEMBERSHIP_TIERS.map(([key,label])=><button type="button" key={key} aria-pressed={previewTier===key} onClick={()=>setPreviewTier(key)}>{label}</button>)}</div>
     <button type="button" className="aiwu-records-entry" onClick={onUsageRecords}>查看使用记录</button>
 
   </div>;

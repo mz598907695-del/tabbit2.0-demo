@@ -1,0 +1,34 @@
+{
+  "橙色": {
+    "light": "linear-gradient(to bottom, #FFFFFF, rgb(255 249.5 241.5))",
+    "dark": "linear-gradient(to bottom, #26231F, #23201C)"
+  },
+  "黄色": {
+    "light": "linear-gradient(to bottom, #FFFFFF, rgb(255 252.5 241.5))",
+    "dark": "linear-gradient(to bottom, #25241F, #23211C)"
+  },
+  "绿色": {
+    "light": "linear-gradient(to bottom, #FFFFFF, rgb(247.5 255 245))",
+    "dark": "linear-gradient(to bottom, #21251F, #1F221C)"
+  },
+  "青色": {
+    "light": "linear-gradient(to bottom, #FFFFFF, rgb(241.5 250.5 255))",
+    "dark": "linear-gradient(to bottom, #202426, #1D2224)"
+  },
+  "蓝色": {
+    "light": "linear-gradient(to bottom, #FFFFFF, rgb(242.5 246.5 255))",
+    "dark": "linear-gradient(to bottom, #212428, #1E2125)"
+  },
+  "紫色": {
+    "light": "linear-gradient(to bottom, #FFFFFF, rgb(248.5 245 255))",
+    "dark": "linear-gradient(to bottom, #242329, #212027)"
+  },
+  "粉色": {
+    "light": "linear-gradient(to bottom, #FFFFFF, rgb(255 246.5 255))",
+    "dark": "linear-gradient(to bottom, #282127, #251E24)"
+  },
+  "默认": {
+    "light": "linear-gradient(to bottom, #FFFFFF, rgb(98% 98% 98%))",
+    "dark": "linear-gradient(to bottom, #232323, #212121)"
+  }
+}

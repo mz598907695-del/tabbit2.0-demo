@@ -84,45 +84,6 @@
 .tb-local-task-trigger > .tb-local-task-chevron { color: var(--nine-color-text-tertiary); }
 .tb-local-task-trigger > span { max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
 .tb-local-task-trigger:is(:hover, .is-open) { background: var(--nine-color-fill-layer-strong); }
-/* One moving selection surface; buttons only paint their text. */
-.tb-composer-modes {
-  --composer-mode-gap: calc(var(--spacing-base) * 0.5);
-  --composer-mode-fill: var(--nine-color-fill-layer-base);
-  --composer-mode-shadow: var(--nine-shadow-level-1);
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex: 0 0 auto;
-  gap: var(--composer-mode-gap);
-  height: 32px;
-  padding: calc(var(--spacing-base) * 0.5);
-  border-radius: var(--nine-radius-full);
-  background: var(--nine-color-fill-layer-strong);
-}
-.tb-composer-modes button { position: relative; z-index: 1; flex: 0 0 auto; width:auto; padding: calc(var(--spacing-base) * 0.5) 12px; border: 0; border-radius: var(--nine-radius-full); background: transparent; color: var(--nine-color-text-tertiary); font-size: var(--nine-font-size-12); line-height: var(--nine-font-line-height-12); white-space: nowrap; }
-.tb-composer-modes::before {
-  content: '';
-  position: absolute;
-  top: calc(var(--spacing-base) * 0.5);
-  left: calc(var(--spacing-base) * 0.5);
-  width: calc((100% - var(--spacing-base) - var(--composer-mode-gap)) / 2);
-  height: calc(100% - var(--spacing-base));
-  border-radius: inherit;
-  background: var(--composer-mode-fill);
-  box-shadow: var(--composer-mode-shadow);
-  transform: translateX(0);
-  transition: transform 300ms var(--nine-motion-easing-standard);
-  pointer-events: none;
-}
-.tb-composer-modes:has(button:last-child[aria-pressed='true'])::before {
-  transform: translateX(calc(100% + var(--composer-mode-gap)));
-}
-.tb-composer-modes button[aria-pressed='true'] { color: var(--nine-color-text-title); font-weight: 500; }
-:scope[data-theme='dark'] .tb-composer-modes {
-  --composer-mode-fill: rgba(255,255,255,.12);
-  --composer-mode-shadow: 0 4px 12px 0 rgba(0,0,0,.1),0 -1px 2px 0 rgba(0,0,0,.1),0 0 1px .5px rgba(255,255,255,.12) inset;
-  background: rgba(0,0,0,.2);
-}
 @media (prefers-reduced-motion: reduce) {
   .tb-composer-modes::before { transition: none; }
 }

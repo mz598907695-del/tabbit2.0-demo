@@ -96,8 +96,6 @@
 .home-layout .home-content[data-page-width="wide"] { --page-content-max: 1100px; }
 /* The matching offset lifts only the logo; the input and board keep their anchor. */
 .home-feed { display: flex; flex-direction: column; align-items: center; gap: 24px; width: 100%; min-width: 0; position: relative; margin-top:var(--composer-task-height, 0px); transition:margin-top 320ms cubic-bezier(.22, 1, .36, 1); }
-.home-layout .home-content[data-mode-switch-instant],
-.home-content[data-mode-switch-instant] > .home-feed { transition:none; }
 .home-scroll { scroll-padding-top: 110px; }
 .home-scroll:has(.home-feed > .tb-composer-wrap:focus-within) { scroll-padding-top: 0; }
 :scope:has(dialog:modal) .home-scroll { overflow-y: hidden; }

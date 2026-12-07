@@ -1,6 +1,7 @@
+import { IDEAS } from './ComposerIdeasMenu';
 import { useEffect, useRef, useState } from 'react';
 import { IconFont, SiteFavicon } from '../browser/BrowserIcons';
-import { ChevronLeft, ChevronRight, Ellipsis, FilePlus2, Folder, Globe, Search, Star, X } from "./icons";
+import { ChevronRight, Ellipsis, FilePlus2, Folder, Globe, Lightbulb, Search, X } from "./icons";
 import './composer-add-menu.css';
 
 // Prototype reference entries; this page does not read the browser's real tabs or bookmarks.
@@ -40,94 +41,57 @@ function ReferenceRow({ item, onSelect }) {
   </button>;
 }
 
-export default function ComposerAddMenu({ onReferences, onFiles, onFolder, active = true }) {
-  const [view, setView] = useState('main');
+export default function ComposerAddMenu({ onReferences, onFiles, onFolder, onSkill, onManage, customCommands = [], initialCategory = 'all', mode = 'chat', active = true }) {
+  const [category, setCategory] = useState(initialCategory);
   const [query, setQuery] = useState('');
   const inputRef = useRef(null);
   const rootRef = useRef(null);
   const listRef = useRef(null);
+  const tabRefs = useRef({});
   const search = query.trim().toLocaleLowerCase();
-  const matches = item => `${item.title} ${item.url}`.toLocaleLowerCase().includes(search);
+  const matches = item => `${item.title || item.name} ${item.url || ''}`.toLocaleLowerCase().includes(search);
   const tabs = TABS.filter(matches);
   const bookmarks = BOOKMARKS.filter(matches);
-
-  useEffect(() => {
-    if (active) inputRef.current?.focus({ preventScroll: true });
-  }, [view, active]);
-
-  useEffect(() => {
-    if (listRef.current) listRef.current.scrollTop = 0;
-  }, [view, query]);
-
-  function changeView(next) {
-    setQuery('');
-    setView(next);
-  }
-
-  function selectReferences(items) {
-    onReferences(items.map(({ id, title, url, kind }) => ({ id, title, url, kind })));
-  }
-
+  const skills = [...IDEAS,...customCommands].filter(matches);
+  const categories = [['all','所有'],['tabs','标签页'],['favorites','收藏'],['skills','妙招'],...(mode==='cloud'?[['connectors','连接器']]:[])];
+  const currentCategory = categories.some(([key])=>key===category) ? category : 'all';
+  const label = { all:`搜索功能、标签页、收藏和妙招${mode==='cloud'?'和连接器':''}…`, tabs:'搜索标签页…', favorites:'搜索收藏…', skills:'搜索妙招…',connectors:'搜索连接器…' }[currentCategory];
+  useEffect(()=>{if(active)inputRef.current?.focus({preventScroll:true});},[active]);
+  useEffect(()=>{setCategory(initialCategory);setQuery('');},[initialCategory,mode]);
+  useEffect(()=>{if(listRef.current)listRef.current.scrollTop=0;},[query,currentCategory]);
+  function selectCategory(next, keyboard = false) {setCategory(next);setQuery('');if(keyboard)tabRefs.current[next]?.focus();}
+  function selectReferences(items){onReferences(items.map(({id,title,url,kind})=>({id,title,url,kind})));}
   function keydown(event) {
-    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-    if (event.key === 'Escape' && view !== 'main') {
-      event.preventDefault();
-      event.stopPropagation();
-      changeView('main');
-      return;
-    }
-    const items = [...rootRef.current.querySelectorAll('[data-composer-menu-item]')];
-    const current = items.indexOf(document.activeElement);
-    const isInput = event.target === inputRef.current;
-    if ((isInput && !['ArrowDown', 'ArrowUp'].includes(event.key)) || (!isInput && current < 0)) return;
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (!items.length) return;
-    const next = event.key === 'Home' || (isInput && event.key === 'ArrowDown') ? 0
-      : event.key === 'End' || (isInput && event.key === 'ArrowUp') ? items.length - 1
-        : (current + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length;
-    items[next]?.focus();
+    if(event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode===229)return;
+    if(event.key==='Escape' && query){event.preventDefault();event.stopPropagation();setQuery('');inputRef.current?.focus();return;}
+    if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key) || event.target.closest('[role="tablist"]'))return;
+    const items=[...rootRef.current.querySelectorAll('[data-composer-menu-item]:not(:disabled)')];
+    const index=items.indexOf(document.activeElement),inSearch=event.target===inputRef.current;
+    if(!inSearch&&index<0)return;
+    if(inSearch&&!['ArrowDown','ArrowUp'].includes(event.key))return;
+    event.preventDefault();event.stopPropagation();
+    const next=event.key==='Home'||(inSearch&&event.key==='ArrowDown')?0:event.key==='End'||(inSearch&&event.key==='ArrowUp')?items.length-1:(index+(event.key==='ArrowDown'?1:items.length-1))%items.length;
+    items[next]?.focus({preventScroll:true});items[next]?.scrollIntoView({block:'nearest'});
   }
-
-  const showTabs = view !== 'bookmarks';
-  const showBookmarks = view === 'bookmarks' || (view === 'main' && search);
-  const visibleTabs = view === 'main' && !search ? tabs.slice(0, 4) : tabs;
-  const empty = (!showTabs || !tabs.length) && (!showBookmarks || !bookmarks.length);
-
-  return <div className="tb-context-menu-content" data-view={view} ref={rootRef} onKeyDown={keydown}>
-    <div className="tb-context-browser">
-    {view !== 'main' && <button type="button" className="tb-composer-menu-row tb-context-back" data-composer-menu-item aria-label="返回添加菜单" onClick={() => changeView('main')}><ChevronLeft size={16} aria-hidden="true" /><span>{view === 'tabs' ? '所有标签页' : '收藏'}</span></button>}
-    <div className="tb-dropdown-search">
-      <Search size={16} aria-hidden="true" />
-      <input ref={inputRef} data-composer-initial type="search" aria-label={view === 'bookmarks' ? '搜索收藏' : view === 'tabs' ? '搜索标签页' : '搜索标签页或收藏'} placeholder="搜索…" value={query} onChange={event => setQuery(event.target.value)} />
-      {query && <button type="button" aria-label="清空搜索" onClick={() => { setQuery(''); inputRef.current?.focus(); }}><X size={14} aria-hidden="true" /></button>}
+  const showTabs=['all','tabs'].includes(currentCategory);
+  const showBookmarks=currentCategory==='favorites'||(currentCategory==='all'&&search);
+  const showSkills=['all','skills'].includes(currentCategory);
+  const visibleTabs=currentCategory==='all'&&!search?tabs.slice(0,4):tabs;
+  return <div className="tb-context-menu-content" ref={rootRef} onKeyDown={keydown} data-category={currentCategory}>
+    <label className="tb-dropdown-search"><Search size={14}/><input ref={inputRef} data-composer-initial type="search" aria-label={label} placeholder={label} value={query} onChange={event=>setQuery(event.target.value)}/>{query&&<button type="button" aria-label="清空搜索" onClick={()=>{setQuery('');inputRef.current?.focus();}}><X size={12}/></button>}</label>
+    <div className="tb-context-toolbar"><div role="tablist" aria-label="参考内容分类" onKeyDown={event=>{
+      if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+      event.preventDefault();event.stopPropagation();
+      const index=categories.findIndex(([key])=>key===currentCategory);
+      const next=event.key==='Home'?0:event.key==='End'?categories.length-1:(index+(event.key==='ArrowRight'?1:categories.length-1))%categories.length;
+      selectCategory(categories[next][0],true);
+    }}>{categories.map(([key,title])=><button ref={node=>{tabRefs.current[key]=node;}} type="button" role="tab" key={key} aria-selected={key===currentCategory} tabIndex={key===currentCategory?0:-1} onClick={()=>selectCategory(key)}>{title}</button>)}</div>{currentCategory==='skills'&&<button type="button" className="tb-context-manage" onClick={onManage}>管理</button>}</div>
+    <div ref={listRef} className="tb-context-list" role="tabpanel" aria-label={categories.find(([key])=>key===currentCategory)?.[1]}>
+      {currentCategory==='all'&&!search&&<section className="tb-context-group"><div className="tb-composer-menu-heading">添加到对话</div><button type="button" className="tb-composer-menu-row" data-composer-menu-item onClick={onFiles}><FilePlus2 size={16}/><span>上传本地文件</span></button><button type="button" className="tb-composer-menu-row" data-composer-menu-item onClick={onFolder}><Folder size={16}/><span>选择本地文件夹</span></button></section>}
+      {showTabs&&<section className="tb-context-group"><div className="tb-composer-menu-heading">标签页</div>{!search&&<button type="button" className="tb-composer-menu-row" data-composer-menu-item onClick={()=>selectReferences(TABS)}><IconFont name="tupian_shuiping_xiangdi"/><span>所有已打开标签页（{TABS.length}）</span></button>}{visibleTabs.map(item=><ReferenceRow key={item.id} item={item} onSelect={selectReferences}/>)}{currentCategory==='all'&&!search&&<button type="button" className="tb-composer-menu-row" data-composer-menu-item onClick={()=>selectCategory('tabs')}><Ellipsis size={16}/><span>查看全部</span><ChevronRight className="menu-end" size={14}/></button>}{!tabs.length&&<p className="tb-context-empty">没有找到相关标签页</p>}</section>}
+      {showBookmarks&&<section className="tb-context-group">{currentCategory==='all'&&<div className="tb-composer-menu-heading">收藏</div>}{bookmarks.map(item=><ReferenceRow key={item.id} item={item} onSelect={selectReferences}/>)}{!bookmarks.length&&<p className="tb-context-empty">没有找到相关收藏</p>}</section>}
+      {showSkills&&<section className="tb-context-group">{currentCategory==='all'&&<div className="tb-composer-menu-heading">妙招</div>}{skills.map(item=><button type="button" key={item.id} className="tb-composer-menu-row" data-composer-menu-item onClick={()=>onSkill?.(item)}>{item.Icon?<item.Icon size={16}/>:<Lightbulb size={16}/>}<span>{item.name}</span></button>)}{!skills.length&&<p className="tb-context-empty">没有匹配的妙招</p>}</section>}
+      {currentCategory==='connectors'&&<p className="tb-context-empty" role="status">暂无连接器</p>}
     </div>
-    <div ref={listRef} className="tb-context-list">
-      {showTabs && <div className="tb-context-group">
-        {!search && <button type="button" className="tb-composer-menu-row" data-composer-menu-item onClick={() => selectReferences(TABS)}><IconFont name="tupian_shuiping_xiangdi" className="tb-context-leading-icon"/><span>所有已打开标签页（{TABS.length}）</span></button>}
-        {search && tabs.length > 0 && <div className="tb-composer-menu-heading">标签页</div>}
-        {visibleTabs.map(item => <ReferenceRow key={item.id} item={item} onSelect={selectReferences} />)}
-        {view === 'main' && !search && <button type="button" className="tb-composer-menu-row" data-composer-menu-item onClick={() => changeView('tabs')}><Ellipsis size={16} aria-hidden="true" /><span>查看全部</span><ChevronRight className="menu-end" size={15} aria-hidden="true" /></button>}
-      </div>}
-      {showBookmarks && <div className="tb-context-group">
-        {view === 'main' && bookmarks.length > 0 && <div className="tb-composer-menu-heading">收藏</div>}
-        {bookmarks.map(item => <ReferenceRow key={item.id} item={item} onSelect={selectReferences} />)}
-      </div>}
-      {empty && <p className="tb-context-empty" role="status">没有找到相关{view === 'bookmarks' ? '收藏' : view === 'tabs' ? '标签页' : '内容'}</p>}
-    </div>
-    </div>
-    {view === 'main' && <div className="tb-context-divider-container" aria-hidden="true"><div className="tb-context-divider"/></div>}
-    {view === 'main' && <footer className="tb-dropdown-footer">
-      <div className="tb-context-actions-heading">
-        <div className="tb-context-actions-title">添加到对话</div>
-        <p className="tb-context-actions-copy">从电脑添加图片、文档或文件夹，也可以引用收藏。</p>
-      </div>
-      <div className="tb-context-actions-list">
-        {!search && <button type="button" className="tb-composer-menu-row" data-composer-menu-item onClick={() => changeView('bookmarks')}><Star size={16} aria-hidden="true" /><span>收藏</span><ChevronRight className="menu-end" size={15} aria-hidden="true" /></button>}
-        <button type="button" className="tb-composer-menu-row" data-composer-menu-item onClick={onFiles}><FilePlus2 size={16} aria-hidden="true" /><span>上传本地文件</span></button>
-        <button type="button" className="tb-composer-menu-row" data-composer-menu-item onClick={onFolder}><Folder size={16} aria-hidden="true" /><span>选择本地文件夹</span></button>
-      </div>
-    </footer>}
   </div>;
 }

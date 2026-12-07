@@ -45,6 +45,7 @@ export default function ComposerExpansion({ kind, ownerRef, disabled, side, heig
       const available = above ? bounds.top - top - taskHeight - 12 : bottom - bounds.bottom - 12;
       const limit = `${Math.max(64, Math.min(360, Math.floor(available)))}px`;
       if (body.style.maxHeight !== limit) body.style.maxHeight = limit;
+      if (owner.style.getPropertyValue('--composer-available-height') !== limit) owner.style.setProperty('--composer-available-height',limit);
       const height = `${body.getBoundingClientRect().height}px`;
       setHeight(height);
     };

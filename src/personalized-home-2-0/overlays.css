@@ -326,6 +326,8 @@
 .overlay-frame-card .overlay-setting-row { min-height:0; padding:0; }
 .overlay-frame-card .overlay-setting-label { color:var(--nine-color-text-title); font-size:13px; line-height:20px; }
 .overlay-frame-card .overlay-opacity-setting { display:flex; flex-direction:column; gap:4px; padding:0; }
+.overlay-slider-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.overlay-slider-heading output { color:var(--nine-color-text-secondary); font-size:12px; line-height:20px; font-variant-numeric:tabular-nums; }
 .overlay-frame-card .overlay-range-control { margin:0; }
 .overlay-frame-card .overlay-promotion-style-control { height:auto; gap:2px; padding:2px; border-radius:var(--nine-radius-full); background:var(--nine-color-fill-layer-strong); }
 .overlay-frame-card .overlay-promotion-style-control button { min-width:0; min-height:0; padding:2px 8px; border-radius:var(--nine-radius-full); color:var(--nine-color-text-tertiary); font-size:12px; line-height:20px; font-weight:400; }

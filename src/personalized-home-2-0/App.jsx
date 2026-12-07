@@ -16,7 +16,7 @@ import PageManagerDialog from "./board/PageManagerDialog";
 import ThemeSidebarResizeHandle from './ThemeSidebarResizeHandle';
 import { resolvePreferences } from "./preferences";
 import { spaceColors } from "../spaceColors";
-import { readFillPalette, resolveFillOpacity, THEME_FILL_PREVIEW_EVENT } from "../themeFillPalette";
+import { readFillPalette, resolveFillOpacity, resolveFillStrength, THEME_FILL_PREVIEW_EVENT } from "../themeFillPalette";
 import { normalizeAppIcon } from "./appIcons";
 import { useBoardState, transferBoardItem, applyBoardPageChange } from "./board/state";
 import { getThemeBackground, getThemeSelectionAppearance } from "./themes/appearance";
@@ -58,7 +58,8 @@ export function App({ hostActive = true } = {}) {
   const checkboxAccent = preferences.themeSource === 'gallery' ? 'var(--nine-color-action-primary)' : controlColorPreset?.accentToken || 'var(--nine-color-action-primary)';
   const composerFrameColor = preferences.themeSource === 'color' && spaceColor.toLowerCase() !== baseGlassSettings.color.toLowerCase()
     ? controlColorPreset?.color || spaceColor : null;
-  const [frameTint,setFrameTint] = useState(50);
+  const [frameTint,setFrameTint] = useState(() => resolveFillOpacity(baseGlassSettings.color, document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light', readFillPalette(), baseGlassSettings.tint));
+  const [frameStrength,setFrameStrength] = useState(resolveFillStrength);
   const [frameClear,setFrameClear] = useState(false);
   const [selectedAppIcon, setSelectedAppIcon] = useState(() => {
     const saved = Number.parseInt(localStorage.getItem('tabbit-app-icon-v1') || '0', 10);
@@ -125,13 +126,13 @@ export function App({ hostActive = true } = {}) {
       }
       if (typeof event.detail?.color === 'string') setSpaceColor(event.detail.color);
       if (typeof event.detail?.tint === 'number') setFrameTint(event.detail.tint);
+      if (typeof event.detail?.strength === 'number') setFrameStrength(event.detail.strength);
       if (typeof event.detail?.clear === 'boolean') setFrameClear(event.detail.clear);
     };
     window.addEventListener(GLASS_SPACE_THEME_EVENT,syncSpaceTheme);
     return () => window.removeEventListener(GLASS_SPACE_THEME_EVENT,syncSpaceTheme);
   }, []);
   useEffect(() => {
-    if (!import.meta.env.DEV || !hostActive) return;
     const previewFill = event => {
       const { color, mode } = event.detail || {};
       const preset = spaceColors.find(item => item.tintColor === color);
@@ -148,7 +149,7 @@ export function App({ hostActive = true } = {}) {
     };
     window.addEventListener(THEME_FILL_PREVIEW_EVENT, previewFill);
     return () => window.removeEventListener(THEME_FILL_PREVIEW_EVENT, previewFill);
-  }, [hostActive]);
+  }, []);
   useLiquidGlassLens(preferences.liquidGlass && preferences.shortcuts && !widgetAI);
   const wallpaperLibrary = useWallpapers();
   const selectedWallpaper = getBundledWallpaper(preferences.theme)
@@ -485,6 +486,12 @@ export function App({ hostActive = true } = {}) {
     window.dispatchEvent(new CustomEvent(GLASS_THEME_EVENT,{detail:{clear}}));
   }
 
+  function updateFrameStrength(strength) {
+    if (preferences.themeSource === 'gallery') return;
+    setFrameStrength(strength);
+    window.dispatchEvent(new CustomEvent(GLASS_THEME_EVENT,{detail:{strength}}));
+  }
+
   async function uploadWallpaper(file) {
     const epoch = themeSelectionEpoch.current;
     const item = await wallpaperLibrary.upload(file);
@@ -530,6 +537,8 @@ export function App({ hostActive = true } = {}) {
             spaceColor={spaceColor}
             onSpaceColor={selectSpaceColor}
             frameTint={frameTint}
+            frameStrength={frameStrength}
+            onFrameStrength={updateFrameStrength}
             frameClear={frameClear}
             onFrameClear={updateFrameClear}
             onFrameTint={updateFrameTint}
@@ -593,7 +602,7 @@ export function App({ hostActive = true } = {}) {
         promotionProps={preferences.promotion && preferences.promotionStyle === 'inline' ? promotionProps : null}
         boardProps={{
           ref: boardRef, visible: preferences.shortcuts, active: hostActive && !widgetAI && !aiWorkspaceBusy,
-          showEmptyHint: shortcutPage !== 2,
+          showEmptyHint: true,
           editing: boardEditing, overlayBlocked: Boolean(aiWorkspaceBusy || composerOpen || dialog || pageActionsOpen || pageManagerOpen || pageContextOpen),
           onPageContextMenu: event => pageContextRef.current?.open(event),
           onAddPage: openAddShortcutPage,

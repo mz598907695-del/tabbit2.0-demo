@@ -2,8 +2,8 @@
 .brand-toggle {
   display: block;
   flex-shrink: 0;
-  width: 64px;
-  height: 64px;
+  width: 52px;
+  height: 52px;
   padding: 0;
   border: 0;
   border-radius: 12px;
@@ -21,10 +21,10 @@
 .brand-mark {
   display: block;
   flex-shrink: 0;
-  width: 60px;
-  height: 60px;
+  width: 52px;
+  height: 52px;
 }
-.brand-wind-motion { display: block; width: 60px; height: 60px; transform-origin: center; }
+.brand-wind-motion { display: block; width: 52px; height: 52px; transform-origin: center; }
 .brand-mark-default,
 .brand-mark-tinted {
   -webkit-mask: url('/personalized-home-2-0/asset/icons/tabbit-solid.svg') center / contain no-repeat;

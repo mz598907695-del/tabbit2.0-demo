@@ -6,10 +6,6 @@
   gap: 0;
   min-width: 0;
 }
-.tb-composer-wrap[data-mode-switch-instant] .tb-composer-expansion,
-.tb-composer-wrap[data-mode-switch-instant] .tb-composer-modes::before {
-  transition: none;
-}
 /* Task controls always grow above the input, independently of inline pickers. */
 .tb-composer-wrap > .tb-composer-frame > .tb-composer-task-expansion {
   position: absolute;

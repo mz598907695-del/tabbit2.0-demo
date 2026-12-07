@@ -25,23 +25,26 @@ function storage(initial={}) {
 
 test('theme fill slider maps display endpoints and exact authored defaults',()=>{
   const api=modules()(resolve('src/themeFillPalette.ts'));
-  assert.equal(api.sliderToFillOpacity(0),20);
-  assert.equal(api.sliderToFillOpacity(100),80);
-  assert.equal(api.fillOpacityToSlider(20),0);
-  assert.equal(api.fillOpacityToSlider(80),100);
-  for(const actual of [20,40,60,80]) {
+  assert.equal(api.sliderToFillOpacity(0),0);
+  assert.equal(api.sliderToFillOpacity(100),100);
+  assert.equal(api.fillOpacityToSlider(0),0);
+  assert.equal(api.fillOpacityToSlider(100),100);
+  for(const actual of [0,20,40,60,80,100]) {
+    assert.equal(api.sliderToFillOpacity(actual),actual);
+    assert.equal(api.fillOpacityToSlider(actual),actual);
     assert.ok(Math.abs(api.sliderToFillOpacity(api.fillOpacityToSlider(actual))-actual)<1e-10);
   }
 });
 
 test('fresh theme fill defaults reproduce the approved eight light and dark palettes',()=>{
-  const api=modules()(resolve('src/themeFillPalette.ts'));
+  const api=modules({localStorage:storage(),window:{dispatchEvent:()=>{}},Event})(resolve('src/themeFillPalette.ts'));
   const palette=api.readFillPalette(storage());
   assert.equal(Object.keys(palette).length,8);
   for(const modes of Object.values(palette)) {
     assert.equal(modes.light.opacity,60);
     assert.equal(modes.dark.opacity,40);
   }
+  api.updateFillStrength(100);
   assert.equal(api.resolveFillColor('#47b2ff','light',palette),'#3a88fe');
   assert.equal(api.resolveFillColor('#47b2ff','dark',palette),'#245cb0');
   assert.equal(api.resolveFillColor('#f2f7ff','dark',palette),'#404040');
@@ -54,7 +57,84 @@ test('a saved fill override preserves its opposite mode and all other theme defa
   assert.equal(palette['蓝色'].light.opacity,55);
   assert.equal(palette['蓝色'].dark.color,'#245cb0');
   assert.equal(palette['粉色'].light.color,'#f6a8ff');
-  assert.equal(api.resolveFillOpacity('#47b2ff','dark',palette,0),40);
+  assert.equal(api.resolveFillOpacity('#47b2ff','dark',palette,0),80);
+});
+
+test('fill concentration blends toward mode neutrals without changing opacity or authored colors',()=>{
+  const store=storage();
+  const api=modules({localStorage:store,window:{dispatchEvent:()=>{}},Event})(resolve('src/themeFillPalette.ts'));
+  const palette=api.readFillPalette(store);
+  api.updateFillStrength(0);
+  assert.equal(api.resolveFillColor('#47b2ff','light',palette),'#fafafa');
+  assert.equal(api.resolveFillColor('#47b2ff','dark',palette),'#222122');
+  api.updateFillStrength(100);
+  assert.equal(api.resolveFillColor('#47b2ff','light',palette),'#3a88fe');
+  assert.equal(api.resolveFillColor('#47b2ff','dark',palette),'#245cb0');
+  api.updateFillStrength(50);
+  assert.equal(api.resolveFillColor('#47b2ff','light',palette),'#9ac1fc');
+  assert.equal(palette['蓝色'].light.color,'#3a88fe');
+  assert.equal(api.resolveFillOpacity('#47b2ff','light',palette,0),80);
+});
+
+test('both controls remember global values across themes modes and reload including zero',()=>{
+  const store=storage();
+  const host={localStorage:store,window:{dispatchEvent:()=>{}},Event};
+  const api=modules(host)(resolve('src/themeFillPalette.ts'));
+  api.updateFillStrength(0);
+  api.updateFillOpacity(65);
+  const reloaded=modules(host)(resolve('src/themeFillPalette.ts'));
+  const palette=reloaded.readFillPalette(store);
+  assert.equal(reloaded.resolveFillStrength(),0);
+  for(const color of ['#47b2ff','#ffbfe0']) {
+    for(const mode of ['light','dark']) {
+      assert.equal(reloaded.resolveFillOpacity(color,mode,palette,0),65);
+      assert.equal(reloaded.resolveFillColor(color,mode,palette),mode==='light'?'#fafafa':'#222122');
+    }
+  }
+  reloaded.updateFillStrength(37);
+  reloaded.updateFillOpacity(0);
+  const again=modules(host)(resolve('src/themeFillPalette.ts'));
+  assert.equal(again.resolveFillStrength(),37);
+  assert.equal(again.resolveFillOpacity('#47b2ff','dark',palette,40),0);
+});
+
+test('merged gradient uses full-opacity source-over colors at both endpoints',()=>{
+  const api=modules()(resolve('src/themeFillPalette.ts'));
+  assert.equal(api.computeMergedGradient('#3a88fe','light').top,'#d9e5f6');
+  assert.equal(api.computeMergedGradient('#3a88fe','light').bottom,'#4d93fd');
+  assert.equal(api.computeMergedGradient('#245cb0','dark').top,'#1d2e47');
+  assert.equal(api.computeMergedGradient('#245cb0','dark').bottom,'#224f92');
+  for(const modes of Object.values(api.DEFAULT_FILL_PALETTE)) {
+    for(const mode of ['light','dark']) {
+      const source=modes[mode].color;
+      const stops=api.computeMergedGradient(source,mode);
+      const alphas=mode==='light'?[.85,.1]:[.7,.2];
+      for(const [index,name] of ['top','bottom'].entries()) {
+        for(const offset of [1,3,5]) {
+          const expected=Math.round((mode==='light'?245:26)*alphas[index]+parseInt(source.slice(offset,offset+2),16)*(1-alphas[index]));
+          assert.equal(parseInt(stops[name].slice(offset,offset+2),16),expected);
+        }
+      }
+    }
+  }
+});
+
+test('single gradient preserves control memory and computes endpoints independently of opacity',()=>{
+  const store=storage();
+  const host={localStorage:store,window:{dispatchEvent:()=>{}},Event};
+  const api=modules(host)(resolve('src/themeFillPalette.ts'));
+  const palette=api.readFillPalette(store);
+  api.updateFillStrength(100);
+  api.updateFillOpacity(0);
+  const stops=api.resolveMergedGradient('#47b2ff','light',palette);
+  assert.equal(stops.top,'#d9e5f6');
+  assert.equal(stops.bottom,'#4d93fd');
+  api.updateFillOpacity(65);
+  const again=modules(host)(resolve('src/themeFillPalette.ts'));
+  assert.equal(again.resolveFillOpacity('#47b2ff','light',palette,0),65);
+  api.updateFillStrength(0);
+  assert.equal(api.resolveMergedGradient('#47b2ff','light',palette).top,'#fafafa');
+  assert.equal(api.resolveMergedGradient('#47b2ff','dark',palette).bottom,'#222122');
 });
 
 test('fresh packaged defaults retain the captured color theme and system color preference',()=>{
@@ -90,4 +170,12 @@ test('system changes update content tokens and the native callback with the same
   assert.equal(document.documentElement.dataset.mode,'light');
   release();media.matches=true;media.dispatchEvent(new Event('change'));
   assert.deepEqual(native,['dark','light']);
+});
+
+test('single gradient starts at saturation 20 and opacity 80 despite legacy controls',()=>{
+  const store=storage({'tabbit-window-fill-controls-v1':JSON.stringify({strength:100,opacity:0,renderMode:'layered'})});
+  const api=modules({localStorage:store,window:{dispatchEvent:()=>{}},Event})(resolve('src/themeFillPalette.ts'));
+  assert.equal(api.resolveFillStrength(),20);
+  assert.equal(api.resolveFillOpacity('#47b2ff','light',api.readFillPalette(store),60),80);
+  assert.equal(api.resolveFillOpacity('#47b2ff','dark',api.readFillPalette(store),40),80);
 });

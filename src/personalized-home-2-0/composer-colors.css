@@ -1,0 +1,16 @@
+@scope (.personalized-home) {
+.tb-composer-wrap { --chat-primary:#000;--chat-secondary:rgba(0,0,0,.85);--chat-tertiary:rgba(0,0,0,.65);--chat-quaternary:rgba(0,0,0,.45);--chat-disabled:rgba(0,0,0,.3);--chat-input-title:#000;--chat-input-placeholder:rgba(17,25,37,.3); }
+:scope[data-theme='dark'] .tb-composer-wrap { --chat-primary:rgba(255,255,255,.9);--chat-secondary:rgba(255,255,255,.75);--chat-tertiary:rgba(255,255,255,.6);--chat-quaternary:rgba(255,255,255,.45);--chat-disabled:rgba(255,255,255,.35);--chat-input-title:#fff;--chat-input-placeholder:rgba(255,255,255,.35); }
+.tb-composer-wrap .tb-composer-input { color:var(--home-composer-custom-secondary,var(--chat-input-title)); }
+.tb-composer-wrap .tb-composer-input::placeholder { color:var(--home-composer-custom-quaternary,var(--chat-input-placeholder)); }
+.tb-composer-wrap :is(.tb-composer-plus,.tb-composer-ideas) { color:var(--home-composer-custom-secondary,var(--chat-secondary)); }
+.tb-composer-wrap .tb-model-trigger { color:var(--home-composer-custom-tertiary,var(--chat-tertiary)); }
+.tb-composer-wrap .tb-composer-modes > button { color:var(--home-composer-custom-quaternary,var(--chat-quaternary)); }
+.tb-composer-wrap .tb-composer-modes > button:is([aria-pressed='true'],:hover) { color:var(--home-composer-custom-secondary,var(--chat-secondary)); }
+.tb-composer-wrap .tb-context-menu-content :is(.tb-composer-menu-row,.tb-context-reference-title) { color:var(--home-composer-custom-secondary,var(--chat-secondary)); }
+.tb-composer-wrap .tb-context-menu-content .tb-context-toolbar [role='tab'][aria-selected='true'] { color:var(--home-composer-custom-secondary,var(--chat-primary)); }
+.tb-composer-wrap .tb-context-menu-content :is(.tb-composer-menu-heading,.tb-context-toolbar [role='tab'],.tb-context-reference small) { color:var(--home-composer-custom-quaternary,var(--chat-quaternary)); }
+.tb-composer-wrap .tb-context-menu-content .tb-dropdown-search { color:var(--home-composer-custom-tertiary,var(--chat-tertiary)); }
+.tb-composer-wrap .tb-context-menu-content .tb-dropdown-search input { color:var(--home-composer-custom-secondary,var(--chat-secondary)); }
+.tb-composer-wrap .tb-context-menu-content .tb-dropdown-search input::placeholder { color:var(--home-composer-custom-quaternary,var(--chat-disabled)); }
+}

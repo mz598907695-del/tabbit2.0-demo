@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import ComposerPopover from './ComposerPopover';
-import { ArrowUp, ChevronDown, Cloud, Folder, Globe, Laptop, Lightbulb, Paperclip, Plus, Star, X } from "./icons";
+import { ArrowUp, ChevronDown, Folder, Globe, Lightbulb, Paperclip, Plus, Star, X } from "./icons";
 import { COMMAND_STORAGE_KEY, DEFAULT_COMMANDS, formatAttachmentSize, isPreviewableImage, partitionAttachments, readCustomCommands } from './composer-data';
 import { MIN_REPLY_MODELS, readModelSelection, setReplyModelMode, toggleReplyModel } from './composer-models';
 import { promoteProject, validateProjectName } from './composer-projects';
@@ -11,14 +11,16 @@ import ComposerAddMenu from './ComposerAddMenu';
 import ComposerExpansion from './ComposerExpansion';
 import ComposerWeather from './ComposerWeather';
 import ComposerInlinePanel from './ComposerInlinePanel';
-import ComposerIdeasMenu, { IDEAS } from './ComposerIdeasMenu';
+import { IDEAS } from './ComposerIdeasMenu';
 import ComposerIdeasManager from './ComposerIdeasManager';
 import { useComposerScroll } from './useComposerScroll';
-import { useTaskShockwave } from './useTaskShockwave';
+import ComposerModeIcon from './ComposerModeIcon';
 import './composer.css';
 import './task-mount.css';
 import './composer-scroll.css';
 import './composer-surface.css';
+import './composer-mode-controls.css';
+import './composer-colors.css';
 
 const INLINE_PANEL_LABELS = { add: '添加参考内容' };
 
@@ -43,6 +45,7 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
   const [attachments, setAttachments] = useState([]);
   const [fileError, setFileError] = useState('');
   const [overlay, setOverlay] = useState(null);
+  const [addCategory,setAddCategory] = useState('all');
   const [commandEditor, setCommandEditor] = useState(false);
   const [filePickerOpen, setFilePickerOpen] = useState(false);
   const [customCommands, setCustomCommands] = useState(() => {
@@ -50,7 +53,6 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
   });
   const inputRef = useRef(null);
   const wrapRef = useRef(null);
-  const taskShockwave = useTaskShockwave(wrapRef, mode);
   const inputFrameRef = useRef(null);
   const inputMeasureRef = useRef(null);
   const [inputHeight, setInputHeight] = useState(50);
@@ -76,16 +78,6 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
     overlayOpen: anyOverlay || externalOverlayOpen,
   });
 
-  useLayoutEffect(() => {
-    const owner = wrapRef.current;
-    if (!owner?.hasAttribute('data-mode-switch-instant')) return;
-    // Commit the new geometry without transitions before restoring normal picker motion.
-    owner.getBoundingClientRect();
-    owner.removeAttribute('data-mode-switch-instant');
-    if (owner.parentElement?.classList.contains('home-feed')) {
-      owner.closest('.home-content')?.removeAttribute('data-mode-switch-instant');
-    }
-  }, [mode]);
 
   function focusInput(options) {
     const input = inputRef.current;
@@ -214,15 +206,10 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
     setOverlay(current => current === kind ? null : kind);
   }
 
-  function changeMode(nextMode) {
-    if (nextMode === '任务' && nextMode !== mode) {
-      setRunLocation('local');
-      setApprovalPolicy('ask');
-      const owner = wrapRef.current;
-      owner?.setAttribute('data-mode-switch-instant', '');
-      if (owner?.parentElement?.classList.contains('home-feed')) {
-        owner.closest('.home-content')?.setAttribute('data-mode-switch-instant', '');
-      }
+  function changeMode(nextMode, location = runLocation) {
+    if (nextMode === '任务') {
+      setRunLocation(location);
+      if (location !== runLocation) setApprovalPolicy('ask');
     }
     setOverlay(current => INLINE_PANEL_LABELS[current] ? current : null);
     setMode(nextMode);
@@ -395,7 +382,6 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
         </div>
         <div className="tb-task-mount-end">
           {!simple && localTask && <button ref={node => { triggers.current.approval = node; }} type="button" className={`tb-local-task-trigger${overlay === 'approval' ? ' is-open' : ''}${approvalPolicy === 'full' ? ' is-full-access' : ''}`} aria-label={`审批策略：${selectedApproval.name}`} aria-haspopup="menu" aria-expanded={overlay === 'approval'} aria-controls={overlay === 'approval' ? `${id}-approval` : undefined} onClick={() => toggleOverlay('approval')}><selectedApproval.Icon size={14} aria-hidden="true" /><span>{selectedApproval.name}</span><ChevronDown className="tb-local-task-chevron" size={12} aria-hidden="true" /></button>}
-          <button ref={node => { triggers.current.runtime = node; }} type="button" className={`tb-task-runtime${overlay === 'runtime' ? ' is-open' : ''}`} aria-label={`运行位置：${runLocation === 'cloud' ? '云端' : '本地'}`} title={runLocation === 'cloud' ? '在云端运行' : '在你的计算机上运行'} aria-haspopup="menu" aria-expanded={overlay === 'runtime'} aria-controls={overlay === 'runtime' ? `${id}-runtime` : undefined} onClick={() => toggleOverlay('runtime')}>{runLocation === 'cloud' ? <Cloud size={14} aria-hidden="true" /> : <Laptop size={14} aria-hidden="true" />}<span>{runLocation === 'cloud' ? '云端' : '本地'}</span><ChevronDown className="tb-task-runtime-chevron" size={12} aria-hidden="true" /></button>
         </div>
       </div>
     </ComposerExpansion>
@@ -427,7 +413,7 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
         aria-label={initialSkill ? '补充小组件需求' : '输入关键词搜索'}
         aria-describedby={skill ? `${id}-skill` : undefined}
         placeholder={skill ? '' : localTask ? '描述希望在本地电脑上完成的任务' : taskMode ? '描述你想完成的任务' : '输入关键词搜索'}
-        onChange={event => setQuery(event.target.value)}
+        onChange={event => { const value=event.target.value; if(value.endsWith('@') && (value.length===1 || /\s/.test(value.at(-2)))) {setQuery(value.slice(0,-1));setAddCategory('all');setOverlay('add');} else setQuery(value); }}
         onScroll={event => setSkillScrollTop(event.currentTarget.scrollTop)}
         onCompositionStart={() => { compositionRef.current = true; }}
         onCompositionEnd={() => { compositionRef.current = false; }}
@@ -444,10 +430,10 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
       {fileError && <div className="tb-composer-file-error" data-dock-secondary inert={dockControlsHidden} aria-hidden={dockControlsHidden} role="alert"><span>{fileError}</span><button type="button" aria-label="关闭文件提示" onClick={() => setFileError('')}><X size={13} /></button></div>}
       <div className="tb-composer-toolbar">
         <div className="tb-composer-start">
-          <button ref={node => { triggers.current.add = node; }} type="button" className={`tb-composer-icon tb-composer-plus${overlay === 'add' ? ' is-open' : ''}`} aria-label="添加参考内容" aria-haspopup="dialog" aria-expanded={overlay === 'add'} aria-controls={overlay === 'add' ? `${id}-add` : undefined} onClick={() => toggleOverlay('add')}><Plus size={18} /></button>
+          <button ref={node => { triggers.current.add = node; }} type="button" className={`tb-composer-icon tb-composer-plus${overlay === 'add' ? ' is-open' : ''}`} aria-label="添加参考内容" aria-haspopup="dialog" aria-expanded={overlay === 'add'} aria-controls={overlay === 'add' ? `${id}-add` : undefined} onClick={() => {setAddCategory('all');toggleOverlay('add');}}><Plus size={18} /></button>
           {!simple && <>
-          <div className="tb-composer-modes" data-dock-secondary inert={dockControlsHidden} aria-hidden={dockControlsHidden} role="group" aria-label="搜索模式">{['对话', '任务'].map(value => <button type="button" key={value} {...(value === '任务' ? taskShockwave : {})} aria-pressed={mode === value} aria-controls={value === '任务' ? `${id}-mount` : undefined} onClick={() => changeMode(value)}>{value}</button>)}</div>
-          <button ref={node => { triggers.current.ideas = node; }} type="button" data-dock-secondary inert={dockControlsHidden} aria-hidden={dockControlsHidden} className={`tb-composer-icon tb-composer-ideas${overlay === 'ideas' ? ' is-open' : ''}`} aria-label="妙招" title="妙招" aria-haspopup="menu" aria-expanded={overlay === 'ideas'} aria-controls={overlay === 'ideas' ? `${id}-ideas` : undefined} onClick={() => toggleOverlay('ideas')}><Lightbulb size={18} aria-hidden="true" /></button>
+          <div className="tb-composer-modes" data-selected-mode={!taskMode?'chat':runLocation} data-dock-secondary inert={dockControlsHidden} aria-hidden={dockControlsHidden} role="group" aria-label="模式">{[{key:'chat',label:'对话',icon:'messageCircle'},{key:'cloud',label:'云端任务',icon:'cloud'},{key:'local',label:'本地任务',icon:'laptop'}].map(({key,label,icon})=><button type="button" key={key} aria-label={label} title={label} aria-pressed={key==='chat'?!taskMode:taskMode&&runLocation===key} onClick={()=>changeMode(key==='chat'?'对话':'任务',key==='chat'?runLocation:key)}><ComposerModeIcon name={icon}/></button>)}</div>
+          <button ref={node => { triggers.current.ideas = node; }} type="button" data-dock-secondary inert={dockControlsHidden} aria-hidden={dockControlsHidden} className={`tb-composer-icon tb-composer-ideas${overlay === 'add' && addCategory === 'skills' ? ' is-open' : ''}`} aria-label="妙招" title="妙招" aria-haspopup="menu" aria-expanded={overlay === 'add' && addCategory === 'skills'} aria-controls={overlay === 'add' && addCategory === 'skills' ? `${id}-ideas` : undefined} onClick={() => {setAddCategory('skills');setOverlay(current=>current==='add'&&addCategory==='skills'?null:'add');}}><Lightbulb size={18} aria-hidden="true" /></button>
           </>}
         </div>
         <div className="tb-composer-end">
@@ -459,13 +445,10 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
 
     <ComposerExpansion kind={inlineKind} ownerRef={wrapRef} disabled={dockControlsHidden} reserveTaskSpace={taskMode}>
       {inlineKind && <ComposerInlinePanel key={inlineKind} kind={inlineKind} id={`${id}-${inlineKind}`} label={INLINE_PANEL_LABELS[inlineKind]} active={!dockControlsHidden}>
-        {inlineKind === 'add' && <ComposerAddMenu active={!dockControlsHidden} onReferences={addReferences} onFiles={openFiles} onFolder={openFolder}/>}
+        {inlineKind === 'add' && <ComposerAddMenu active={!dockControlsHidden} initialCategory={addCategory} mode={!taskMode?'chat':runLocation} customCommands={customCommands} onReferences={addReferences} onFiles={openFiles} onFolder={openFolder} onSkill={item=>{setSkill({name:item.name,prompt:item.prompt});closePopover();requestAnimationFrame(focusInput);}} onManage={()=>{setOverlay(null);setCommandEditor('manage');}}/>}
         {inlineKind === 'model' && <ComposerModelMenu selection={modelSelection}
           onSelect={name => { setModelSelection(current => toggleReplyModel(current, name)); if (!modelSelection.multiple) closePopover(); }}
           onModeChange={multiple => setModelSelection(current => setReplyModelMode(current, multiple))}/>}
-        {inlineKind === 'ideas' && <ComposerIdeasMenu customCommands={customCommands}
-          onSelect={(prompt, nextMode) => { setSkill(null); if (nextMode) changeMode(nextMode); fillPrompt(prompt); }}
-          onCreate={() => { setOverlay(null); setCommandEditor('create'); }} onManage={() => { setOverlay(null); setCommandEditor('manage'); }}/>}
       </ComposerInlinePanel>}
     </ComposerExpansion>
     </div>
@@ -475,13 +458,8 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
         onSelect={name => { setModelSelection(current => toggleReplyModel(current, name)); if (!modelSelection.multiple) closePopover(); }}
         onModeChange={multiple => setModelSelection(current => setReplyModelMode(current, multiple))}/>
     </ComposerPopover>}
-    {overlay === 'ideas' && <ComposerPopover anchor={triggers.current.ideas} kind="ideas" id={`${id}-ideas`} label="妙招" width={280} maxHeight={430} onClose={closePopover}>
-      <ComposerIdeasMenu
-        onSelect={(prompt, nextMode) => { setSkill(null); if (nextMode) setMode(nextMode); fillPrompt(prompt); }}
-        onManage={() => { setOverlay(null); setCommandEditor('manage'); }}/>
-    </ComposerPopover>}
 
-    {taskMode && ['project', 'runtime'].includes(overlay) && <TaskMountMenus key={overlay} kind={overlay} anchor={triggers.current[overlay]} id={`${id}-${overlay}`} Popover={ComposerPopover} onClose={closePopover}
+    {taskMode && overlay === 'project' && <TaskMountMenus key={overlay} kind={overlay} anchor={triggers.current[overlay]} id={`${id}-${overlay}`} Popover={ComposerPopover} onClose={closePopover}
       projects={projects} onCreateProject={createProject} selectedProjectId={selectedProjectId} onSelectProject={selectProject}
       onRenameProject={renameProject} onDeleteProject={deleteProject} onCreateFromFolder={createProjectFromFolder}
       runLocation={runLocation} onRunLocationChange={setRunLocation} />}
