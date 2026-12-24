@@ -1,0 +1,247 @@
+.space-switcher .space-overview-entry {
+  margin-left: 5px;
+  color: var(--nine-color-text-secondary, currentColor);
+  opacity: .68;
+}
+.space-overview-entry > svg { width: 14px; height: 14px; }
+.space-overview-entry .space-indicator-tooltip { left: auto; right: 0; transform: none; }
+.space-switcher .space-overview-entry:is(:hover, :focus-visible) { opacity: 1; }
+
+/* Changing the switcher dots must not invalidate styles across the entire window. */
+body[data-space-overview="open"] .glass-surface { background: transparent; box-shadow: none; }
+body[data-space-overview="open"] .glass-surface > :is(.container-fill, .browser-window) { opacity: 0; }
+body[data-space-overview] > :not(#root, .delete-space-dialog[open]),
+body[data-space-overview] > #root > :not(.glass-surface) { visibility: hidden; }
+/* Keep the workbench dots behind both the live window and the thumbnails. */
+body[data-space-overview] .glass-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--nine-color-text-tertiary) 45%, transparent) .75px, transparent 1px) center / 24px 24px;
+  transition: opacity 180ms ease;
+}
+body[data-space-overview="returning"] .glass-surface::before { opacity: 0; }
+.space-overview::backdrop { background: transparent; }
+.space-overview {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nine-color-text-title);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.space-overview[open] { display: flex; flex-direction: column; }
+/* Web preview fallback. The Mac app places an AppKit bar above the WebView. */
+.overview-bar {
+  position: fixed;
+  top: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 24px;
+  background: var(--nine-color-fill-floating);
+  box-shadow: 0 0 0 .5px var(--nine-color-border-alpha-regular), 0 4px 16px #0001;
+  backdrop-filter: blur(24px) saturate(150%);
+}
+.overview-toolbar { left: 50%; transform: translateX(-50%); }
+.overview-exit { right: 16px; }
+.overview-bar button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  height: 32px;
+  border-radius: 16px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+}
+.overview-bar button:enabled:hover { background: var(--nine-color-fill-layer-strong); }
+.overview-toolbar button:disabled { color: var(--nine-color-text-disabled); }
+.overview-toolbar button:is([data-action="clean"], [data-action="undo"]) {
+  min-width: 128px;
+  justify-content: center;
+}
+.overview-toolbar svg { width: 15px; height: 15px; }
+.overview-exit kbd {
+  padding: 0 5px;
+  border: 1px solid var(--nine-color-border-alpha-regular);
+  border-radius: 5px;
+  color: var(--nine-color-text-secondary);
+  font: 500 11px/18px var(--app-font-family);
+}
+.overview-grid {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 54px 32px;
+  width: min(88vw, 1250px);
+  margin: auto;
+  padding: 84px 0 60px;
+}
+.overview-grid > button {
+  scroll-margin: 80px 0 42px;
+  will-change: transform;
+  position: relative;
+  flex: none;
+  width: calc((100% - 64px) / 3);
+  height: var(--preview-height);
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+  text-align: left;
+}
+.space-overview:not([data-cleaning="restore"]) .overview-grid > button[aria-hidden="true"] {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  /* Below one 8-bit alpha step. At exactly zero the compositor can discard
+     the cached textures and stall the first frames of the reverse flight. */
+  opacity: .001;
+  pointer-events: none;
+}
+.overview-seed {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  border-radius: 50%;
+  background: var(--nine-color-fill-floating);
+  box-shadow: 0 2px 9px #0002;
+  pointer-events: none;
+}
+.overview-seed img { width: 25px; height: 25px; }
+.overview-image {
+  contain: layout paint style;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 1px #0001, 0 4px 14px #0001, 0 12px 32px #0001;
+  transition: box-shadow 160ms ease;
+}
+.overview-glow,
+.overview-image.is-running:not([data-glow])::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.overview-image.is-running:not([data-glow])::after {
+  content: "";
+  box-shadow: inset 0 0 24px -6px var(--trail-mid), inset 12px 8px 32px -20px var(--trail-end);
+  opacity: .55;
+}
+.overview-image > .browser-window {
+  width: 100vw;
+  height: 100vh;
+  transform-origin: top left;
+  transform: scale(var(--preview-scale));
+  font-size: 14px;
+}
+/* Board tiles draw their glass on ::before. Keep the thumbnails static so
+   moving five previews doesn't composite each tile's blur separately. */
+.overview-image > .browser-window,
+.overview-image > .browser-window *,
+.overview-image > .browser-window *::before,
+.overview-image > .browser-window *::after {
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.space-overview[data-cleaning] { overflow: hidden; }
+.space-overview[data-cleaning] .overview-grid > button { pointer-events: none; }
+.space-overview[data-cleaning] .overview-grid > button:not([aria-current]) { z-index: 1; }
+.space-overview[data-cleaning] .overview-grid > button:not([aria-current]) .overview-image { outline: none; }
+.overview-card:hover:not(:has(.overview-name:hover)) .overview-image { box-shadow: 0 12px 32px #0002; }
+:where(.space-overview:not([data-switching])) .overview-card[aria-current] .overview-image,
+:where(.space-overview[data-switching]) .overview-card:focus .overview-image,
+.overview-card:focus-visible .overview-image {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+.overview-name {
+  position: absolute;
+  top: calc(100% + 6px);
+  padding: 5px 10px;
+  border-radius: 9px;
+  transition: background-color 120ms ease;
+  inset-inline: 0;
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.overview-name[title]:hover { background: color-mix(in srgb, var(--nine-color-text-title) 13%, transparent); }
+.overview-task-status {
+  padding: 0 6px;
+  border-radius: 5px;
+  color: var(--color-text-white);
+  background: var(--color-orange-4);
+  font-size: 11px;
+  line-height: 18px;
+}
+.overview-name img { width: 18px; height: 18px; }
+@media (max-width: 760px) {
+  .overview-grid > button { width: calc((100% - 32px) / 2); }
+}
+.overview-image[data-wallpaper] { will-change: transform; }
+.overview-image[data-wallpaper] > .browser-window::before {
+  content: "";
+  position: absolute;
+  inset: -40px;
+  z-index: -1;
+  background: var(--overview-cover, none) center bottom / cover;
+  filter: blur(30px);
+}
+.overview-wallpaper-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.overview-wallpaper {
+  position: absolute;
+  left: var(--wallpaper-canvas-left, 0px);
+  bottom: 0;
+  width: var(--wallpaper-canvas-width, 100vw);
+  height: 100vh;
+  max-width: none;
+  object-fit: cover;
+  object-position: center bottom;
+}
+.overview-wallpaper-clip .overview-wallpaper { left: 50%; transform: translateX(-50%); }
+.browser-window > .overview-wallpaper { z-index: -1; filter: blur(30px); }
+.space-overview[data-expanding] .overview-card .overview-image,
+body[data-space-overview="returning"] .overview-card .overview-image { outline: none; }

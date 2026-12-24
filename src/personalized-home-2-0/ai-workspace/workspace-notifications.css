@@ -60,7 +60,8 @@
 .aiwn-empty-icon { display:block; flex:none; width:36px; height:36px; margin-bottom:12px; background:var(--nine-color-text-secondary); mask:url('/personalized-home-2-0/asset/icons/notification-empty.svg') center / contain no-repeat; -webkit-mask:url('/personalized-home-2-0/asset/icons/notification-empty.svg') center / contain no-repeat; }
 .aiwn-empty strong { color:var(--nine-color-text-title); font-size:var(--nine-font-size-16); line-height:var(--nine-font-line-height-16); font-weight:500; }
 .aiwn-empty p { margin:4px 0 0; color:var(--nine-color-text-quaternary); font-size:var(--nine-font-size-14); line-height:var(--nine-font-line-height-14); }
-.aiw-notifications-popover :is(button,[tabindex]):focus-visible { outline:2px solid var(--nine-color-text-title); outline-offset:2px; }
+.aiw-notifications-popover:not([data-keyboard]) .aiwn-tabs button:focus { outline:none; }
+.aiw-notifications-popover[data-keyboard] :is(button,[tabindex]):focus { outline:2px solid var(--nine-color-text-title); outline-offset:2px; }
 @container notification-panel (max-width:480px) {
   .aiwn-toolbar { align-items:flex-start; flex-direction:column; }
   .aiwn-tabs { width:100%; justify-content:space-between; gap:0; }

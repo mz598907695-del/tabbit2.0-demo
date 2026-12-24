@@ -1,30 +1,50 @@
-// Original space artwork supplied in Desktop/download.
-const files = import.meta.glob<string>("./assets/space-picker/*.{png,webp}", { eager: true, import: "default", query: "?url" });
+import tabbit from "./assets/space-3d/tabbit.svg";
+
+// 192px variants from 妙招立体图标.
+const files = import.meta.glob<string>("./assets/space-3d/*.webp", { eager: true, import: "default", query: "?url" });
 const names = [
-  "汉堡", "鸡腿", "月饼", "米饭", "薯条", "苹果",
-  "猴子", "熊猫", "狗", "狐狸", "牛", "考拉",
-  "眼睛", "机械臂", "18 禁", "控制器", "电池", "书本",
-  "房子", "火山", "地球", "车", "飞机", "衣服",
-  "足球", "台球", "西瓜", "游戏手柄", "指南针", "火苗",
-  "写", "脑子", "盒子", "大拇指", "手", "调色板",
-  "大便", "笑脸", "庆祝", "恶魔", "发烧", "酷",
-  "仙人掌", "树", "花", "蘑菇", "盆栽", "三叶草",
-];
-export const spaceIconOptions = names.map((name) => ({ name, src: files[`./assets/space-picker/${name}.webp`] || files[`./assets/space-picker/${name}.png`] }));
+  "地球", "火箭", "宝石", "帆船", "星星",
+  "公文包", "毕业帽", "调色板", "手柄", "音乐", "场记板",
+  "猫咪", "熊猫", "爱心", "沙发", "月亮", "爪印",
+  "文件夹", "书本", "书写笔记", "日历", "清单", "靶心",
+  "灯泡", "机器人", "代码", "拼图", "图层", "积木",
+  "纸飞机", "指南针", "地图", "旗帜", "图片", "奖杯",
+  "对话", "双人", "购物车", "礼物", "金币", "上升趋势",
+  "闪电", "星光魔杖", "大脑", "盾牌", "票券", "笑脸",
+] as const;
+
+const artwork = names.map((name) => ({ name, src: files[`./assets/space-3d/${name}.webp`] }));
+export const spaceIconOptions = [{ name: "店铺", src: files["./assets/space-3d/店铺.webp"] }, { name: "Tabbit", src: tabbit }, ...artwork];
 export const spaceIconByName = Object.fromEntries(spaceIconOptions.map((icon) => [icon.name, icon.src]));
 
+const matches: [RegExp, typeof names[number]][] = [
+  [/游戏|电竞|game|steam/i, "手柄"], [/工作|办公|事业|work|office/i, "公文包"],
+  [/学习|课程|study|learn/i, "毕业帽"], [/阅读|读书|read/i, "书本"],
+  [/设计|创意|design/i, "调色板"], [/灵感|idea/i, "灯泡"],
+  [/音乐|歌|music/i, "音乐"], [/旅行|旅游|出行|travel/i, "帆船"],
+  [/汽车|看车|car|nio/i, "指南针"], [/生活|家庭|家|life|home/i, "沙发"],
+  [/美食|吃|餐|food/i, "笑脸"], [/电影|影视|娱乐|movie/i, "场记板"],
+  [/运动|健身|体育|sport/i, "奖杯"], [/项目|project/i, "文件夹"],
+  [/计划|日程|plan/i, "日历"], [/思考|研究|think/i, "大脑"],
+  [/人工智能|大模型|\bai\b|gpt/i, "机器人"], [/编程|开发|code|dev/i, "代码"],
+  [/社交|朋友|social/i, "双人"], [/购物|买|shop/i, "购物车"],
+  [/投资|金融|股票|finance/i, "上升趋势"], [/笔记|写作|note/i, "书写笔记"],
+];
+
+export function randomSpaceIcons(count: number, used: Set<string>) {
+  const available = artwork.filter(icon => !used.has(icon.src));
+  const pool = available.length >= count ? available : [...artwork];
+  return Array.from({length:count}, () => {
+    const index = Math.floor(Math.random() * pool.length);
+    return pool.splice(index, 1)[0].src;
+  });
+}
+
 export function pickSpaceIcon(name: string) {
-  const matches: [RegExp, string][] = [
-    [/游戏|电竞|game|steam/i, "游戏手柄"], [/工作|办公|事业|work|office/i, "书本"],
-    [/学习|阅读|读书|课程|study|learn/i, "书本"], [/设计|创意|灵感|design/i, "调色板"],
-    [/音乐|歌|music/i, "控制器"], [/旅行|旅游|出行|travel/i, "飞机"],
-    [/汽车|看车|car|nio/i, "车"], [/生活|家庭|家|life|home/i, "房子"],
-    [/美食|吃|餐|food/i, "汉堡"], [/电影|影视|娱乐|movie/i, "眼睛"],
-    [/运动|健身|体育|sport/i, "足球"], [/项目|计划|project/i, "盒子"],
-    [/思考|研究|ai|think/i, "脑子"], [/社交|朋友|social/i, "笑脸"],
-  ];
+  const exact = artwork.find((icon) => icon.name === name);
+  if (exact) return exact.src;
   const matched = matches.find(([rule]) => rule.test(name));
   if (matched) return spaceIconByName[matched[1]];
   const hash = Array.from(name).reduce((value, char) => (value * 31 + char.codePointAt(0)!) >>> 0, 0);
-  return spaceIconOptions[hash % spaceIconOptions.length].src;
+  return artwork[hash % artwork.length].src;
 }

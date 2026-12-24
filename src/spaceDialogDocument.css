@@ -1,0 +1,63 @@
+:root { font-family: "PingFang SC", sans-serif; -webkit-font-smoothing: antialiased; font-synthesis: none; }
+:root[data-mode="dark"] { color-scheme: dark; }
+* { box-sizing: border-box; -webkit-user-select: none; }
+body { margin: 0; overflow: hidden; }
+button, input { font: inherit; }
+input { -webkit-user-select: text; }
+button { color: inherit; border: 0; background: transparent; }
+.delete-space-dialog { inset: 0 auto auto 0; transform: none; max-width: 100vw; max-height: 100vh; }
+/* AppKit draws the continuous corners and casts the sheet shadow. */
+:root[data-mode] .space-sheet {
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+}
+/* The web buttons keep their layout and keyboard focus ring underneath AppKit. */
+.glass-actions .delete-space-actions button {
+  background: transparent;
+  color: transparent;
+}
+.glass-actions .delete-space-actions button::before { display: none; }
+
+/* Shared home dialogs are measured here before the window adopts their size. */
+:root { --app-font-family:"PingFang SC",sans-serif; }
+.personalized-home :is(h2,p,form) { margin:0; }
+.personalized-home .aiwc-conversation-form { display:flex; flex-direction:column; gap:20px; width:100%; }
+.personalized-home .aiwc-conversation-form p { overflow-wrap:anywhere; }
+:root[data-mode] .personalized-home dialog[open] {
+  inset:0 auto auto 0;
+  margin:0;
+  transform:none;
+  max-width:100vw;
+  max-height:100vh;
+  background:transparent;
+  border-radius:0;
+  outline:none;
+  box-shadow:none;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+:root[data-mode] .personalized-home dialog::backdrop {
+  background:transparent;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+:root[data-mode] .personalized-home dialog.glass-actions .delete-space-actions button {
+  color:transparent;
+  background:transparent;
+}
+#menu .aiw-content {
+  --home-viewport-width:100vw;
+  --home-viewport-height:100vh;
+  --text:var(--nine-color-text-title);
+  --muted:var(--nine-color-text-tertiary);
+  --border:var(--nine-color-border-alpha-subtle);
+  --surface:transparent;
+  --bg:var(--nine-color-fill-layer-strong);
+  padding:0;
+}
+#menu .aiw-content :is(h3,ul) { margin-block:0; }
+#menu .aiw-content dialog { border-color:transparent; }
+#menu .bkm-app { min-width:0; height:0; }
+#menu .bkm-dialog { border-color:transparent; }
+#menu .bkm-dialog textarea { -webkit-user-select:text; font-family:inherit; }

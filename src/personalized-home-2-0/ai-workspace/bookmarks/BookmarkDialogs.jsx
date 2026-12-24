@@ -1,44 +1,30 @@
-import { ConfirmDialog } from '../../StandardDialog';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Dialog, BookmarkEditForm, BookmarkTextDialog as CopyText } from './BookmarkForm';
+import { ConfirmDialog, NativeSheet } from '../../StandardDialog';
+import { useState } from 'react';
 import { Check, ChevronRight, Folder, FolderPlus, Search, X } from '../../icons';
 
 import { canMoveTo, folderPath, liveNodes, ordered, makeId } from './bookmark-model';
 
-function Dialog({ title, onClose, children, wide = false }) {
-  const ref = useRef(null), titleId = useId();
-  useLayoutEffect(() => {
-    const trigger = document.activeElement, node = ref.current;
-    node.showModal();
-    (node.querySelector('[data-autofocus]') || node.querySelector('input,button'))?.focus();
-    return () => { node.close(); if (trigger?.isConnected) trigger.focus({ preventScroll: true }); };
-  }, []);
-  return <dialog ref={ref} className={`bkm-dialog${wide ? ' is-wide' : ''}`} aria-labelledby={titleId}
-    onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={event => event.stopPropagation()}
-    onClick={event => { if (event.target === ref.current) { const rect = ref.current.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose(); } }}>
-    <div className="bkm-dialog-heading"><h2 id={titleId}>{title}</h2><button className="bkm-icon" aria-label="关闭弹窗" onClick={onClose}><X size={18}/></button></div>{children}
-  </dialog>;
+export function BookmarkEditDialog({ action, library, onClose, onSubmit }) {
+  const path = ['收藏', ...folderPath(library.nodes, action.parentId).map(node => node.title)].join(' / ');
+  const [retry, setRetry] = useState(null);
+  const {title, url, note, description, excerpt, later, kind} = action.node || {};
+  const form = {type:action.type, kind:action.kind, ids:action.ids,
+    node:action.node && {title, url, note, description, excerpt, later, kind}};
+  return <NativeSheet request={{kind:'bookmark', action:form, path}} onClose={onClose} onSubmit={value => {
+    const fields = JSON.parse(value);
+    try { onSubmit(fields); }
+    catch (error) { setRetry({fields, error:error.message}); }
+  }}>
+    <BookmarkEditForm action={action} path={path} onClose={onClose} onSubmit={onSubmit}
+      initialError={retry?.error} draft={retry?.fields}/>
+  </NativeSheet>;
 }
 
-export function BookmarkEditDialog({ action, library, onClose, onSubmit }) {
-  const [title, setTitle] = useState(action.node?.title || ''), [url, setUrl] = useState(action.node?.url || '');
-  const [note, setNote] = useState(action.node?.note || action.node?.description || ''), [excerpt, setExcerpt] = useState(action.node?.excerpt || '');
-  const [error, setError] = useState('');
-  const folder = action.kind === 'folder' || action.node?.kind === 'folder', grouping = action.type === 'group';
-  const heading = grouping ? '放入新文件夹' : action.node ? folder ? '重命名文件夹' : '编辑收藏' : folder ? '新建文件夹' : '添加收藏';
-  const path = ['收藏', ...folderPath(library.nodes, action.parentId).map(node => node.title)].join(' / ');
-  return <Dialog title={heading} onClose={onClose}><form onSubmit={event => {
-    event.preventDefault();
-    try { onSubmit({ title, url, note, excerpt, later: action.node?.later }); } catch (err) { setError(err.message); }
-  }}>
-    {!action.node && <p className="bkm-dialog-caption">{grouping ? `将选中的 ${action.ids.length} 项整理到` : '保存到'}：{path}</p>}
-    <label>名称<input data-autofocus value={title} onChange={event => setTitle(event.target.value)} maxLength={240} placeholder={folder ? '文件夹名称' : '收藏标题'} required/></label>
-    {!folder && <><label>网址<input value={url} onChange={event => setUrl(event.target.value)} placeholder="https://" type="url" required/></label>
-      <label>收藏理由 <span>可选</span><textarea value={note} onChange={event => setNote(event.target.value)} rows={2} placeholder="为什么值得收藏？下次什么时候用？" maxLength={4000}/></label>
-      <label>摘录 <span>可选</span><textarea value={excerpt} onChange={event => setExcerpt(event.target.value)} rows={2} placeholder="留下值得回看的片段" maxLength={12000}/></label>
-      </>}
-    {error && <p className="bkm-error" role="alert">{error}</p>}
-    <div className="bkm-dialog-actions"><button type="button" className="bkm-button" onClick={onClose}>取消</button><button className="bkm-button is-primary" type="submit">{grouping ? '创建并移动' : action.node ? '保存' : '创建'}</button></div>
-  </form></Dialog>;
+export function BookmarkTextDialog(props) {
+  return <NativeSheet request={{kind:'copy', title:props.title, value:props.value}} onClose={props.onClose}>
+    <CopyText {...props}/>
+  </NativeSheet>;
 }
 
 export function BookmarkMoveDialog({ action, library, recentFolders, onClose, onMove, onCreate }) {
@@ -73,8 +59,4 @@ export function BookmarkMoveDialog({ action, library, recentFolders, onClose, on
 export function BookmarkConfirmDialog({ action, onClose, onConfirm }) {
   const [error, setError] = useState('');
   return <ConfirmDialog title={action.title} description={[action.message, action.detail].filter(Boolean).join('\n')} error={error} danger={Boolean(action.danger)} confirmLabel={action.confirmLabel} onClose={onClose} onConfirm={() => { try { onConfirm(); } catch (err) { setError(err.message); } }}/>;
-}
-
-export function BookmarkTextDialog({ title, value, onClose }) {
-  return <Dialog title={title} onClose={onClose}><p className="bkm-dialog-caption">浏览器没有允许自动复制。选中下方内容后按 ⌘/Ctrl+C。</p><textarea data-autofocus className="bkm-copy-fallback" readOnly value={value} onFocus={event => event.target.select()}/><div className="bkm-dialog-actions"><button className="bkm-button" onClick={onClose}>完成</button></div></Dialog>;
 }

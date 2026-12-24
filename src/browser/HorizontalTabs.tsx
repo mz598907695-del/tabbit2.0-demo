@@ -1,17 +1,18 @@
+import TaskTabMotion from './TaskTabMotion';
+import { isAgentTab } from './tabs-data';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import DropdownPanel from '../DropdownPanel';
+import { BrowserTabList } from './BrowserMenus';
 import { IconFont, TabFavicon } from './BrowserIcons';
 import { SpaceContainer } from './SpaceMenu';
 import { BRAND_GROUP_ID, GROUP_DIVIDER_SPACE, INTERNAL_TAB_EVENT, SPACE_TABS, spaceTabLayouts, initialSpaceTabs, internalTabTitle, isTabGroup, type DemoGroup } from './tabs-data';
-import { Check } from '../personalized-home-2-0/icons';
 
 function CollapsedBrandContent({ expanded = false, onToggle, label = "品牌资源", color = "var(--color-orange-4)" }: { expanded?: boolean; onToggle?: () => void; label?: string; color?: string }) {
   const arrow = <IconFont name="jiantou-v-xiangyou"/>;
   return <><span className="collapsed-group-content"><span className="collapsed-group-marker"><span className="collapsed-group-dot" style={{ background: color }}/></span><span className="tab-title">{label}</span></span>{onToggle ? <button className={`collapsed-group-arrow ${expanded ? "expanded" : ""}`} aria-label={`${expanded ? "收起" : "展开"}${label}`} aria-expanded={expanded} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onToggle(); }}>{arrow}</button> : <span className="collapsed-group-arrow">{arrow}</span>}</>;
 }
 
-type HorizontalTabsProps = { onSpace: () => void; selectedTab: string; setSelectedTab: (id: string) => void; spaceId: number };
-export default function HorizontalTabs({ onSpace, ...props }: HorizontalTabsProps) {
+type HorizontalTabsProps = { taskCount?: number; onSpace: () => void; selectedTab: string; setSelectedTab: (id: string) => void; spaceId: number };
+export default function HorizontalTabs({ onSpace, menuOpen, ...props }: HorizontalTabsProps & { menuOpen: boolean }) {
   const lastProps = useRef(props);
   const [transition, setTransition] = useState<{ spaceId: number; previous: typeof props | null; direction: number; animate: boolean }>({ spaceId: props.spaceId, previous: null, direction: 1, animate: false });
   if (transition.spaceId !== props.spaceId) {
@@ -24,15 +25,25 @@ export default function HorizontalTabs({ onSpace, ...props }: HorizontalTabsProp
     return () => window.clearTimeout(timer);
   }, [transition.spaceId, transition.previous]);
   return <div className="horizontal-tabs" data-tauri-drag-region>
-    <SpaceContainer onClick={(event) => { event.stopPropagation(); onSpace(); }}/>
+    <SpaceContainer expanded={menuOpen} selectedSpace={props.spaceId} onClick={(event) => { event.stopPropagation(); onSpace(); }}/>
     <div className={`space-tab-stage ${transition.previous ? "is-switching" : ""}`} data-tauri-drag-region style={{ "--space-direction": transition.direction } as React.CSSProperties}>
       {transition.previous && <div key={transition.previous.spaceId} className="space-tab-layer is-exiting" aria-hidden="true" inert onAnimationEnd={(event) => { if (event.target === event.currentTarget) setTransition((current) => ({ ...current, previous: null })); }}>
         <HorizontalTabContents {...transition.previous} active={false}/>
       </div>}
       <div key={props.spaceId} className={`space-tab-layer ${transition.animate ? "is-entering" : ""}`} data-tauri-drag-region>
-        <HorizontalTabContents {...props} active/>
+        <HorizontalTabContents key={props.taskCount} {...props} active/>
       </div>
     </div>
+  </div>;
+}
+
+// The inert overview uses the same tab widths, groups and favicons as the live strip.
+export function HorizontalTabPreview({ spaceId, selectedTab }: Pick<HorizontalTabsProps, 'spaceId' | 'selectedTab'>) {
+  return <div className="horizontal-tabs">
+    <SpaceContainer selectedSpace={spaceId}/>
+    <div className="space-tab-stage"><div className="space-tab-layer">
+      <HorizontalTabContents spaceId={spaceId} selectedTab={selectedTab} active={false} setSelectedTab={()=>{}}/>
+    </div></div>
   </div>;
 }
 
@@ -40,7 +51,7 @@ function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }:
   const seed = SPACE_TABS[spaceId];
   const [tabs, setTabs] = useState(() => spaceTabLayouts.get(spaceId)?.tabs ?? initialSpaceTabs(spaceId));
   const [tabGroups, setTabGroups] = useState(() => spaceTabLayouts.get(spaceId)?.groups ?? seed.groups);
-  useEffect(() => { spaceTabLayouts.set(spaceId, { tabs, groups: tabGroups }); }, [spaceId, tabs, tabGroups]);
+  useEffect(() => { if (active) spaceTabLayouts.set(spaceId, { tabs, groups: tabGroups }); }, [active, spaceId, tabs, tabGroups]);
   useEffect(() => {
     if (!active) return;
     const setAll = (event: Event) => {
@@ -66,6 +77,7 @@ function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }:
   const [enteringTabs, setEnteringTabs] = useState<Set<string>>(new Set());
   const [closingTab, setClosingTab] = useState<string | null>(null);
   const [closingLayout, setClosingLayout] = useState(false);
+  const listAnchor = useRef<HTMLButtonElement>(null);
   const [listOpen, setListOpen] = useState(false);
   const [trackCapacity, setTrackCapacity] = useState(1000);
   const stripRef = useRef<HTMLDivElement>(null);
@@ -385,7 +397,7 @@ function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }:
       <div className="brand-group-tabs-inner">
         <span className="brand-group-divider" aria-hidden="true"/>
         {brandTabs.map((tab) => <div key={tab.id} data-group-tab={tab.id} style={{ width: widthForTab(tab.id), flexBasis: widthForTab(tab.id) }} data-dragging={draggedTab === tab.id || undefined} className={`horizontal-tab grouped-tab ${widthForTab(tab.id) < 96 ? "compact" : ""} ${widthForTab(tab.id) < 64 ? "dense" : ""} ${selectedTab === tab.id ? "active" : ""}`} role="tab" aria-label={tab.title} aria-selected={selectedTab === tab.id} tabIndex={0} onPointerDown={(event) => { event.stopPropagation(); startTabDrag(event, tab.id); }} onPointerUp={endTabDrag} onPointerCancel={endTabDrag} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } setSelectedTab(tab.id); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setSelectedTab(tab.id); } }}>
-          <span className="tab-content"><TabFavicon id={tab.id}/><span className="tab-title">{tab.title}</span></span>
+          {isAgentTab(tab.id) && <TaskTabMotion/>}<span className="tab-content"><TabFavicon id={tab.id}/><span className="tab-title">{tab.title}</span></span>
           <button className="tab-close" aria-label={`关闭${tab.title}`} onClick={(event) => { event.stopPropagation(); closeTab(tab.id); }}><IconFont name="cha-x" className="tab-close-icon"/></button>
         </div>)}
       </div>
@@ -396,13 +408,14 @@ function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }:
     <div className="tab-strip" ref={stripRef} data-tauri-drag-region>
       <div className={`tab-viewport ${draggedTab ? "is-dragging" : ""} ${closingLayout ? "tab-layout-closing" : ""}`} role="tablist" aria-label="标签页" data-tauri-drag-region style={{ gap: tabGap, width: groupWidth + groupDragOffset + normalTabs.reduce((width, id) => width + widthForTab(id), 0) + outerGapCount * tabGap, "--tab-gap": `${tabGap}px` } as React.CSSProperties}>
       {tabs.map((id, index) => { if (isTabGroup(id)) return renderBrandGroup(id); const width = widthForTab(id); return <div key={id} data-tab-id={id} data-dragging={draggedTab === id || undefined} onPointerDown={(event) => startTabDrag(event, id)} onPointerUp={endTabDrag} onPointerCancel={endTabDrag} style={{ width }} title={`${titleFor(id)} · ${index + 1}`} className={`horizontal-tab new-tab ${selectedTab === id ? "active" : ""} ${width < 96 ? "compact" : ""} ${width < 64 ? "dense" : ""} ${enteringTabs.has(id) ? "tab-entering" : ""} ${closingTab === id ? "tab-closing" : ""}`} onAnimationEnd={(event) => { if (event.target !== event.currentTarget) return; if (event.animationName === "tab-close") finishClose(id); if (event.animationName === "tab-open") setEnteringTabs((current) => { const next = new Set(current); next.delete(id); return next; }); }} role="tab" aria-label={`${titleFor(id)} ${index + 1}`} aria-selected={selectedTab === id} tabIndex={0} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } setSelectedTab(id); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setSelectedTab(id); } }}>
-        <span className="tab-content"><TabFavicon id={id}/><span className="tab-title">{titleFor(id)}</span></span>
+        {isAgentTab(id) && <TaskTabMotion/>}<span className="tab-content"><TabFavicon id={id}/><span className="tab-title">{titleFor(id)}</span></span>
         <button className="tab-close" aria-label="关闭标签页" onClick={(event) => { event.stopPropagation(); closeTab(id); }}><IconFont name="cha-x" className="tab-close-icon"/></button>
       </div>})}
       </div>
       <button className="add-tab" aria-label="新标签页" onClick={addTab}><IconFont name="jiahao"/></button>
-    </div><button className="window-chevron" aria-label="所有标签页" aria-expanded={listOpen} onClick={() => setListOpen((open) => !open)}><IconFont name="jiantou-v-xiangxia"/></button>
-    {listOpen && <><div className="tab-list-dismiss" onClick={() => setListOpen(false)}/><DropdownPanel className="tab-list-panel" label="所有标签页" onClose={() => setListOpen(false)}><div className="tab-list-heading dropdown-heading">所有标签页 <span>{normalTabs.length}</span></div>{normalTabs.map((id, index) => <button key={id} className={selectedTab === id ? "selected" : ""} onClick={() => { setSelectedTab(id); setListOpen(false); }}><span className="dropdown-item-content"><TabFavicon id={id} className="tab-list-icon"/><span>{titleFor(id)}</span></span><span className="tab-list-number">{index + 1}</span><span className="dropdown-item-trailing">{selectedTab === id && <Check size={16}/>}</span></button>)}</DropdownPanel></>}
+    </div><button ref={listAnchor} className="window-chevron" aria-label="所有标签页" aria-expanded={listOpen} onClick={() => setListOpen((open) => !open)}><IconFont name="jiantou-v-xiangxia"/></button>
+    {active && listOpen && <BrowserTabList anchor={listAnchor.current} selectedTab={selectedTab}
+      tabs={normalTabs.map(id => ({id, title:titleFor(id)}))} onSelect={setSelectedTab} onClose={() => setListOpen(false)}/>}
     {dragPreview && <div className={`tab-drag-preview ${draggedTab && isTabGroup(draggedTab) ? "group-drag-preview" : ""}`} style={dragPreview} aria-hidden="true">{draggedTab && isTabGroup(draggedTab) ? <CollapsedBrandContent label={tabGroups[draggedTab].label} color={tabGroups[draggedTab].color}/> : <><TabFavicon id={draggedTab ?? ""}/><span>{titleFor(draggedTab ?? "")}</span></>}</div>}
   </>;
 }

@@ -1,0 +1,6 @@
+.tab-list-panel { position: absolute; top: 46px; right: 6px; z-index: 20; width: 280px; max-height: min(480px, calc(100vh - 64px)); overflow-y: auto; }
+.tab-list-heading { display:flex; justify-content:space-between; }
+.tab-list-panel > button.selected { background:var(--nine-color-fill-layer-strong); }
+.tab-list-panel > button.selected .dropdown-item-trailing { color:var(--accent,var(--nine-color-action-primary)); }
+.tab-list-panel :is(img,.tab-list-icon) { width: 16px; height: 16px; flex:0 0 16px; }
+.tab-list-number { margin-left:auto; color:var(--nine-color-text-quaternary); font-size:var(--nine-font-size-12); }

@@ -4,13 +4,14 @@ type Props = SVGProps<SVGSVGElement> & { size?: string | number; strokeWidth?: s
 export type LucideIcon = ComponentType<Props>;
 
 function icon(glyph: string, rotation = 0) {
-  return forwardRef<SVGSVGElement, Props>(function LibraryIcon({ size = 24, className, style, strokeWidth: _strokeWidth, absoluteStrokeWidth: _absoluteStrokeWidth, ...props }, ref) {
+  const component = forwardRef<SVGSVGElement, Props>(function LibraryIcon({ size = 24, className, style, strokeWidth: _strokeWidth, absoluteStrokeWidth: _absoluteStrokeWidth, ...props }, ref) {
     return <svg {...props} ref={ref} width={size} height={size} viewBox="0 0 16 16" className={className} style={style} fill="none" aria-hidden="true">
       <foreignObject x="0" y="0" width="16" height="16" style={{ overflow: "visible", transform: rotation ? `rotate(${rotation}deg)` : undefined, transformOrigin: "8px 8px" }}>
         <span style={{ display: "grid", placeItems: "center", width: 16, height: 16, fontFamily: "TabbitVoiceLine", fontSize: 16, fontWeight: 400, fontStyle: "normal", lineHeight: "16px", color: "currentColor" }}>{glyph}</span>
       </foreignObject>
     </svg>;
   });
+  return Object.assign(component, { glyph, rotation });
 }
 
 export const ArrowDownUp = icon("\ue147", 0);

@@ -32,7 +32,8 @@ import { useSpaceWallpaperTransition } from './themes/useSpaceWallpaperTransitio
 import { useSpaceAppearanceTransition } from './themes/useSpaceAppearanceTransition';
 import { useWindowWallpaperLayout } from './themes/useWindowWallpaperLayout';
 import { getAutomaticThemeAppearance } from './themes/imageAppearance';
-import { COLOR_WINDOW_APPEARANCE_KEY, resolveThemeSource } from '../themeSelection';
+import { readColorAppearance, saveColorAppearance } from './themes/space-appearance-values';
+import { resolveThemeSource } from '../themeSelection';
 
 function readPreferences() {
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -76,6 +77,7 @@ export function App({ hostActive = true } = {}) {
     // Keep the React-owned content theme in the same update as the selected
     // window appearance. The root token mode is committed in the layout
     // effect below, so neither layer can paint one frame ahead of the other.
+    saveColorAppearance(localStorage, spaceIdRef.current, appearance);
     setAppearanceTheme(resolveWindowAppearance(appearance));
     setWindowAppearance(appearance);
   }
@@ -91,15 +93,12 @@ export function App({ hostActive = true } = {}) {
   }, [effectiveAppearance, preferences.theme]);
   useSpaceAppearanceTransition(spaceId, appearanceTheme);
   useEffect(() => {
-    if (preferences.themeSource === 'color') localStorage.setItem(COLOR_WINDOW_APPEARANCE_KEY, windowAppearance);
-  }, [windowAppearance, preferences.themeSource]);
-  useEffect(() => {
     localStorage.setItem('tabbit-app-icon-v1', String(selectedAppIcon));
     void invoke('set_app_icon', { index:selectedAppIcon + 1 }).catch(error => {
       console.warn('App icon update unavailable:', error);
     });
   }, [selectedAppIcon]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const syncSpaceTheme = event => {
       if (typeof event.detail?.spaceId === 'string') {
         if (spaceIdRef.current !== event.detail.spaceId) themeSelectionEpoch.current += 1;
@@ -120,8 +119,7 @@ export function App({ hostActive = true } = {}) {
         // Gallery appearance is owned by image analysis and must not be reset
         // by a later settings sync for the same theme.
         if (themeSource === 'color') {
-          const mode = localStorage.getItem(COLOR_WINDOW_APPEARANCE_KEY) || 'system';
-          if (['system', 'light', 'dark'].includes(mode)) setWindowAppearance(mode);
+          setWindowAppearance(readColorAppearance(localStorage, spaceIdRef.current));
         }
       }
       if (typeof event.detail?.color === 'string') setSpaceColor(event.detail.color);
@@ -138,12 +136,12 @@ export function App({ hostActive = true } = {}) {
       const preset = spaceColors.find(item => item.tintColor === color);
       if (!preset || !['light', 'dark'].includes(mode)) return;
       themeSelectionEpoch.current += 1;
-      localStorage.setItem(COLOR_WINDOW_APPEARANCE_KEY, mode);
+      saveColorAppearance(localStorage, spaceIdRef.current, mode);
       setAppearanceTheme(mode);
       setWindowAppearance(mode);
       setPreferences(current => ({ ...current, theme:mode, themeSource:'color', appearance:mode }));
       setSpaceColor(color);
-      const tint = resolveFillOpacity(color, mode, readFillPalette(), mode === 'dark' ? preset.darkTint : preset.tint);
+      const tint = resolveFillOpacity(color, mode, readFillPalette(), mode === 'dark' ? preset.darkTint : preset.tint, spaceIdRef.current);
       setFrameTint(tint);
       window.dispatchEvent(new CustomEvent(GLASS_THEME_EVENT, { detail:{ theme:mode, themeSource:'color', appearance:mode, color, tint, preset:true } }));
     };
@@ -362,13 +360,16 @@ export function App({ hostActive = true } = {}) {
     const root = getHomeRoot();
     root.style.setProperty('--accent', controlAccent);
     root.style.setProperty('--checkbox-accent', checkboxAccent);
+    root.style.setProperty('--composer-send-fill', composerFrameColor);
+    root.style.setProperty('--composer-send-icon', composerFrameColor ? 'var(--color-text-white)' : null);
     if (composerFrameColor) root.style.setProperty('--composer-frame-fill', `color-mix(in srgb, ${composerFrameColor} 15%, transparent)`);
     else root.style.removeProperty('--composer-frame-fill');
   }, [controlAccent, checkboxAccent, composerFrameColor]);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.largeTabRadius = String(preferences.largeTabRadius);
-  }, [preferences.largeTabRadius]);
+    document.documentElement.dataset.showBookmarksBar = String(preferences.showBookmarksBar);
+  }, [preferences.largeTabRadius, preferences.showBookmarksBar]);
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -385,7 +386,7 @@ export function App({ hostActive = true } = {}) {
     const theme = darkAppearance ? 'dark' : 'light';
     themeSelectionEpoch.current += 1;
     setPreferences(current => current.theme === preferences.theme ? { ...current, theme, themeSource:'color' } : current);
-    setWindowAppearance(localStorage.getItem(COLOR_WINDOW_APPEARANCE_KEY) || 'system');
+    setWindowAppearance(readColorAppearance(localStorage, spaceIdRef.current));
     window.dispatchEvent(new CustomEvent(GLASS_THEME_EVENT, { detail:{ theme, themeSource:'color', ...baseGlassSettings, preset:true, reset:true } }));
   }, [wallpaperLibrary.ready, preferences.theme, selectedWallpaper, darkAppearance]);
   useEffect(() => {
@@ -465,7 +466,7 @@ export function App({ hostActive = true } = {}) {
   }
   function selectSpaceColor(color, preset) {
     themeSelectionEpoch.current += 1;
-    const mode = localStorage.getItem(COLOR_WINDOW_APPEARANCE_KEY) || 'system';
+    const mode = readColorAppearance(localStorage, spaceIdRef.current);
     const dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
     const theme = dark ? 'dark' : 'light';
     const swatch = spaceColors.find(item => item.tintColor.toLowerCase() === color.toLowerCase());
@@ -546,6 +547,8 @@ export function App({ hostActive = true } = {}) {
             onUploadWallpaper={uploadWallpaper}
             largeTabRadius={preferences.largeTabRadius}
             onLargeTabRadius={(value) => updatePreference("largeTabRadius", value)}
+            showBookmarksBar={preferences.showBookmarksBar}
+            onShowBookmarksBar={(value) => updatePreference("showBookmarksBar", value)}
             pageWidth={preferences.pageWidth}
             onPageWidth={value => updatePreference("pageWidth", value)}
             onAutoArrange={() => boardRef.current?.organizeLayout(preferences.pageWidth)}
@@ -625,6 +628,7 @@ export function App({ hostActive = true } = {}) {
         }}
       />
       <HomeControls
+        showPlanSwitch={hostActive && !widgetAI && !themeOpen && !aiWorkspaceBusy}
         promotionProps={preferences.promotion && preferences.promotionStyle === 'card' ? promotionProps : null}
         pageProps={!widgetAI ? {
           ref: pageIndicatorRef,

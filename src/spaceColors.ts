@@ -9,6 +9,10 @@ export const spaceColors = [
   { name:"粉色", color:"#e43dbb", tintColor:"#ffbfe0", tint:60, darkTint:40, linkColor:"var(--color-hotpink-6)", accentToken:"var(--color-hotpink-4)" },
 ];
 
+export function brandMarkColor(spaceColor: string) {
+  return spaceColors.find((preset, index) => index > 0 && preset.tintColor === spaceColor.toLowerCase())?.color;
+}
+
 export function presetTintForMode(color: string, dark: boolean) {
   const preset = spaceColors.find(item => item.tintColor === color.toLowerCase());
   return preset ? (dark ? preset.darkTint : preset.tint) : undefined;

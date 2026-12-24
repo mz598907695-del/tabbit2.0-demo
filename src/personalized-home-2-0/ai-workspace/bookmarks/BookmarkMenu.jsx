@@ -1,3 +1,4 @@
+import { useNativeContextMenu } from '../../useNativeContextMenu';
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronRight } from '../../icons';
 
@@ -7,7 +8,11 @@ import './bookmark-menu.css';
 
 export default function BookmarkMenu({ menu, onClose }) {
   const ref = useRef(null), [submenu, setSubmenu] = useState(null), [toggles, setToggles] = useState({});
+  const native = useNativeContextMenu(menu.items.some(item => item.preview) ? null : menu, () => [
+    menu.caption && {label:menu.caption,disabled:true}, ...menu.items,
+  ], onClose);
   useLayoutEffect(() => {
+    if (native) return;
     const node = ref.current;
     node.showPopover?.();
     const bounds = node.getBoundingClientRect();
@@ -26,7 +31,8 @@ export default function BookmarkMenu({ menu, onClose }) {
       window.removeEventListener('resize', dismiss);
       if (node.matches(':popover-open')) node.hidePopover();
     };
-  }, [menu]);
+  }, [menu, native]);
+  if (native) return null;
   const act = item => {
     if (item.toggle) { const next = !(toggles[item.label] ?? item.checked); setToggles(previous => ({ ...previous, [item.label]: next })); item.action?.(next); }
     else { onClose(true); item.action?.(); }

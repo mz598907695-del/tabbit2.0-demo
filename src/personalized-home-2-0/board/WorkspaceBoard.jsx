@@ -1,3 +1,4 @@
+import { widgetIcon, useNativeContextMenu } from '../useNativeContextMenu';
 import { NameDialog } from '../StandardDialog';
 import './curated-desktop.css';
 import HomeEmptyBoardGuide from './HomeEmptyBoardGuide';
@@ -187,8 +188,28 @@ export default function WorkspaceBoard({ref,page,pages,onPageChange,onInitialize
   },[visible]);
   useEffect(()=>{if(overlayBlocked||library||editor||confirm||menu)cancelDrag(true);},[overlayBlocked,library,editor,confirm,menu]);
   useEffect(()=>{if(!menu)return;const dismiss=e=>{if(!menuRef.current?.contains(e.target))setMenu(null);};document.addEventListener('pointerdown',dismiss);return()=>document.removeEventListener('pointerdown',dismiss);},[menu]);
+  const menuItem=page.items.find(i=>i.id===menu?.id);
+  const nativeMenu = useNativeContextMenu(menu, () => menuItem ? [
+    {label:menuItem.type === 'widget' ? '编辑小组件' : '编辑快捷方式', icon:SquarePen, symbol:'square.and.pencil', action:() => setEditor(menuItem)},
+    menuItem.type === 'shortcut' && {label:'快捷方式大小', icon:Scaling, symbol:'arrow.up.left.and.arrow.down.right', children:SHORTCUT_SIZE_PRESETS.map(size => ({
+      label:`${size.label}（1×${size.w}）`, checked:normalizeShortcutSize(menuItem.size).w === size.w, action:() => resize(menuItem,size),
+    }))},
+    {separator:true},
+    {label:'复制', icon:CopyPlus, symbol:'plus.square.on.square', action:() => duplicate(menuItem)},
+    {label:'移动到看板', icon:FileInput, symbol:'folder', disabled:pages.length < 2, children:pages.filter(entry => entry.id !== page.id).map(entry => ({
+      label:`移动到${entry.name}`, icon:PanelTop, symbol:'rectangle.topthird.inset.filled', action:() => transfer(menuItem,entry.id),
+    }))},
+    {separator:true},
+    {label:'删除', icon:Trash2, symbol:'trash', danger:true, action:() => removeFromTile(menuItem)},
+  ] : [
+    {label:'添加', icon:Plus, symbol:'plus', children:[
+      {label:'添加看板', icon:Plus, symbol:'plus', disabled:!onAddPage || pages.length >= 20, action:onAddPage},
+      {label:'添加组件', icon:widgetIcon, symbol:'square.grid.2x2', action:() => setLibrary(true)},
+    ]},
+    {label:'批量编辑', icon:ListChecks, symbol:'checklist', action:() => startEditing()},
+  ], restore => { setMenu(null); if (restore && menu.keyboard) restoreMenuFocus(); });
   useLayoutEffect(()=>{
-    if(!menu)return;
+    if(!menu || nativeMenu)return;
     const node=menuRef.current;
     if(!node)return;
     const reposition=()=>{
@@ -200,7 +221,7 @@ export default function WorkspaceBoard({ref,page,pages,onPageChange,onInitialize
     if(menu.keyboard)node.querySelector(':scope > button:not(:disabled)')?.focus({preventScroll:true});
     window.addEventListener('resize',reposition);
     return()=>window.removeEventListener('resize',reposition);
-  },[Boolean(menu),menu?.id,menu?.x,menu?.y,menu?.keyboard]);
+  },[nativeMenu,Boolean(menu),menu?.id,menu?.x,menu?.y,menu?.keyboard]);
   useEffect(()=>{
     const onKey=e=>{
       if(!visible||!active||overlayBlocked)return;
@@ -431,7 +452,7 @@ export default function WorkspaceBoard({ref,page,pages,onPageChange,onInitialize
     const x=event.clientX||anchor.left, y=event.clientY||anchor.bottom;
     setMenu({id:item?.id||null,x,y,keyboard:event.type==='keydown'||(!event.clientX&&!event.clientY)});
   };
-  const menuItem=page.items.find(i=>i.id===menu?.id);
+
   const changeMenuView=(view,keyboardSubmenu=false)=>setMenu(current=>!current||(current.view===view&&current.keyboardSubmenu===keyboardSubmenu)?current:{...current,view,keyboardSubmenu});
   const closeSubmenu=(restoreFocus=false)=>{
     const trigger=menuRef.current?.querySelector(`[data-setting-key="${menu.view}"]`);
@@ -490,7 +511,7 @@ export default function WorkspaceBoard({ref,page,pages,onPageChange,onInitialize
     </div>,toolbarHost)}
     <span className="board-status" role="status">{notice}</span>
     {error&&<p className="board-error" role="alert">{error}</p>}
-    {menu&&createPortal(<div ref={menuRef} className="board-context-menu home-context-menu" role="menu" aria-label={menuItem?menuItem.type==='widget'?'小组件菜单':'快捷方式菜单':'看板菜单'} onPointerOver={hoverMenuRow} onFocusCapture={e=>{if(e.target.parentElement===menuRef.current&&menu.view&&e.target.dataset.settingKey!==menu.view)closeSubmenu();}} onContextMenu={e=>{e.preventDefault();e.stopPropagation();}} style={{left:menu.x,top:menu.y}} onKeyDown={e=>{if(e.key==='Escape'||(e.key==='ArrowLeft'&&Boolean(menu.view))){e.preventDefault();e.stopPropagation();if(menu.view)closeSubmenu(true);else{setMenu(null);restoreMenuFocus();}}else if(e.key==='Tab'){e.preventDefault();setMenu(null);restoreMenuFocus();}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();e.stopPropagation();const buttons=[...e.currentTarget.querySelectorAll(':scope > button:not(:disabled)')];const index=buttons.indexOf(document.activeElement);const next=e.key==='Home'?0:e.key==='End'?buttons.length-1:(index+(e.key==='ArrowDown'?1:buttons.length-1))%buttons.length;buttons[next]?.focus();}}}>
+    {menu&&!nativeMenu&&createPortal(<div ref={menuRef} className="board-context-menu home-context-menu" role="menu" aria-label={menuItem?menuItem.type==='widget'?'小组件菜单':'快捷方式菜单':'看板菜单'} onPointerOver={hoverMenuRow} onFocusCapture={e=>{if(e.target.parentElement===menuRef.current&&menu.view&&e.target.dataset.settingKey!==menu.view)closeSubmenu();}} onContextMenu={e=>{e.preventDefault();e.stopPropagation();}} style={{left:menu.x,top:menu.y}} onKeyDown={e=>{if(e.key==='Escape'||(e.key==='ArrowLeft'&&Boolean(menu.view))){e.preventDefault();e.stopPropagation();if(menu.view)closeSubmenu(true);else{setMenu(null);restoreMenuFocus();}}else if(e.key==='Tab'){e.preventDefault();setMenu(null);restoreMenuFocus();}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();e.stopPropagation();const buttons=[...e.currentTarget.querySelectorAll(':scope > button:not(:disabled)')];const index=buttons.indexOf(document.activeElement);const next=e.key==='Home'?0:e.key==='End'?buttons.length-1:(index+(e.key==='ArrowDown'?1:buttons.length-1))%buttons.length;buttons[next]?.focus();}}}>
       {menuItem?<>
         <button role="menuitem" onClick={()=>{setEditor(menuItem);setMenu(null);}}><SquarePen size={16} aria-hidden="true"/>编辑{menuItem.type==='widget'?'小组件':'快捷方式'}</button>
         {menuItem.type==='shortcut'&&<button type="button" role="menuitem" data-setting-key="itemSize" aria-haspopup="menu" aria-expanded={menu.view==='itemSize'} onClick={()=>changeMenuView('itemSize',true)} onKeyDown={e=>{if(e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();changeMenuView('itemSize',true);}}}><Scaling size={16} aria-hidden="true"/><span>快捷方式大小</span><span className="home-menu-trailing" aria-hidden="true"><span>{SHORTCUT_SIZE_PRESETS.find(size=>size.w===normalizeShortcutSize(menuItem.size).w)?.label}</span><ChevronRight size={14}/></span></button>}

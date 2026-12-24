@@ -27,7 +27,7 @@ const ideas: Idea[] = [
   { name:'生成 PPT', Icon:Presentation, tone:'amber', kind:'agent' },
 ];
 
-export default function BrowserIdeasMenu({ anchor, onClose }:{ anchor:HTMLElement; onClose:()=>void }) {
+export default function BrowserIdeasMenu({ anchor, onClose, onSkills }:{ anchor:HTMLElement; onClose:()=>void; onSkills?:(filter:"custom"|"official")=>void }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left:12, top:48, maxHeight:640 });
 
@@ -64,12 +64,12 @@ export default function BrowserIdeasMenu({ anchor, onClose }:{ anchor:HTMLElemen
   }, [anchor, onClose]);
 
   const openSkills = (filter:'custom' | 'official') => {
+    if (onSkills) return onSkills(filter);
     onClose();
     window.dispatchEvent(new CustomEvent('tabbit-open-ai-workspace', { detail:{ page:'skills', filter } }));
   };
 
-  return createPortal(<div ref={panelRef} className="browser-ideas-menu dropdown-surface" role="dialog" aria-label="妙招"
-    style={{ left:position.left, top:position.top, width:Math.min(280, window.innerWidth - 24), maxHeight:position.maxHeight }}>
+  const content = <>
     <header className="browser-ideas-header">
       <h2>妙招</h2>
       <button type="button" onClick={() => openSkills('custom')}><Plus size={14}/><span>创建及管理妙招</span></button>
@@ -86,5 +86,9 @@ export default function BrowserIdeasMenu({ anchor, onClose }:{ anchor:HTMLElemen
       </div>)}
     </div>
     <footer className="browser-ideas-footer"><button type="button" onClick={() => openSkills('official')}><Store size={16}/><span>妙招广场</span></button></footer>
+  </>;
+  return createPortal(<div ref={panelRef} className="browser-ideas-menu dropdown-surface" role="dialog" aria-label="妙招"
+    style={{ left:position.left, top:position.top, width:Math.min(280, window.innerWidth - 24), maxHeight:position.maxHeight }}>
+    {content}
   </div>, document.body);
 }

@@ -183,10 +183,10 @@ export default function WorkspaceBookmarksPage({ embedded = false, active = true
       { label: single && !isFolder ? '在新标签页打开' : `打开 ${new Set(links.map(item => item.url)).size} 个链接`, icon: ArrowUpRight, disabled: !links.length, action: () => openLinks(actual) }, SEPARATOR,
       ...(single && !fixedRoot ? [{ label: isFolder ? '重命名' : '编辑收藏', icon: Pencil, action: () => setDialog({ type: 'edit', node }) }] : []),
       ...(isFolder ? [{ label: '新建子文件夹', icon: FolderPlus, action: () => createAction('folder', node.id) }, { label: '添加收藏到此处', icon: Plus, action: () => createAction('bookmark', node.id) }] : []),
-      ...(!fixedRoot ? [{ label: '移动到…', icon: FolderInput, action: () => moveAction(actual) }, { label: '放入新文件夹…', icon: FolderPlus, action: () => groupAction(actual) }] : []),
+      ...(!fixedRoot ? [{ label: '移动到…', icon: FolderInput, symbol: 'folder', action: () => moveAction(actual) }, { label: '放入新文件夹…', icon: FolderPlus, action: () => groupAction(actual) }] : []),
       SEPARATOR,
-      ...(!fixedRoot ? [{ label: '剪切', icon: Scissors, shortcut: '⌘/Ctrl X', action: () => clipboardAction(actual, 'cut') }, { label: '复制收藏', icon: Copy, shortcut: '⌘/Ctrl C', action: () => clipboardAction(actual, 'copy') }] : []),
-      ...(isFolder ? [{ label: '粘贴到此处', icon: CornerUpLeft, disabled: !clipboard, action: () => paste(node.id) }] : []),
+      ...(!fixedRoot ? [{ label: '剪切', icon: Scissors, symbol: 'scissors', shortcut: '⌘/Ctrl X', action: () => clipboardAction(actual, 'cut') }, { label: '复制收藏', icon: Copy, shortcut: '⌘/Ctrl C', action: () => clipboardAction(actual, 'copy') }] : []),
+      ...(isFolder ? [{ label: '粘贴到此处', icon: CornerUpLeft, symbol: 'doc.on.clipboard', disabled: !clipboard, action: () => paste(node.id) }] : []),
       ...(isFolder ? [{ label: '导出此文件夹', icon: Download, action: () => exportItems(actual) }] : []),
       ...(!fixedRoot ? [SEPARATOR, { label: '删除', icon: Trash2, danger: true, action: () => deleteAction(actual) }] : []),
     ], single ? undefined : `已选择 ${actual.length} 项`);
@@ -195,7 +195,7 @@ export default function WorkspaceBookmarksPage({ embedded = false, active = true
     if (event.target.closest('[data-bookmark-id],button,input,.home-context-menu')) return;
     const target = event.target.closest('[data-column-id]')?.dataset.columnId || parentId;
     const contents = live.filter(node => node.parentId === target);
-    showMenu(event, '当前目录操作', [{ label: '添加收藏', icon: Plus, action: () => createAction('bookmark', target) }, { label: '新建文件夹', icon: FolderPlus, action: () => createAction('folder', target) }, SEPARATOR, { label: '粘贴', icon: CornerUpLeft, disabled: !clipboard, action: () => paste(target) }, { label: '全选', icon: Check, disabled: !contents.length, action: () => setSelection(contents.map(node => node.id)) }]);
+    showMenu(event, '当前目录操作', [{ label: '添加收藏', icon: Plus, action: () => createAction('bookmark', target) }, { label: '新建文件夹', icon: FolderPlus, action: () => createAction('folder', target) }, SEPARATOR, { label: '粘贴', icon: CornerUpLeft, symbol: 'doc.on.clipboard', disabled: !clipboard, action: () => paste(target) }, { label: '全选', icon: Check, disabled: !contents.length, action: () => setSelection(contents.map(node => node.id)) }]);
   }
   function exportMenu(event) {
     const rootIds = live.filter(node => !node.parentId).map(node => node.id);
@@ -208,12 +208,12 @@ export default function WorkspaceBookmarksPage({ embedded = false, active = true
   function libraryMenu(event) {
     showMenu(event, '收藏更多操作', [
       { label: '添加收藏…', icon: Plus, action: () => createAction() },
-      { label: clipboard ? `粘贴 ${clipboard.ids.length} 项到当前目录` : '粘贴到当前目录', icon: CornerUpLeft, disabled: !clipboard, action: () => paste() },
+      { label: clipboard ? `粘贴 ${clipboard.ids.length} 项到当前目录` : '粘贴到当前目录', icon: CornerUpLeft, symbol: 'doc.on.clipboard', disabled: !clipboard, action: () => paste() },
       ...(clipboard ? [{ label: clipboard.mode === 'cut' ? '取消剪切' : '取消复制', icon: X, action: () => setClipboard(null) }] : []), SEPARATOR,
       { label: '排序方式', icon: ArrowDownUp, children: Object.entries(SORT_NAMES).map(([key, label]) => ({ label, checked: sort === key, action: () => { setUI(previous => ({ ...previous, sorts: { ...previous.sorts, [location]: key } })); setSelection([]); } })) },
       { label: '筛选内容类型', icon: ListFilter, children: [['all', '全部类型'], ['folder', '文件夹'], ['bookmark', '网页收藏']].map(([key, label]) => ({ label, checked: kind === key, action: () => { setKind(key); setSelection([]); } })) }, SEPARATOR,
-      { label: '展开所有文件夹', icon: UnfoldVertical, action: () => setUI(previous => ({ ...previous, expanded: live.filter(node => node.kind === 'folder').map(node => node.id) })) },
-      { label: '收起所有文件夹', icon: FoldVertical, action: () => setUI(previous => ({ ...previous, expanded: [] })) },
+      { label: '展开所有文件夹', icon: UnfoldVertical, symbol: 'arrow.up.and.line.horizontal.and.arrow.down', action: () => setUI(previous => ({ ...previous, expanded: live.filter(node => node.kind === 'folder').map(node => node.id) })) },
+      { label: '收起所有文件夹', icon: FoldVertical, symbol: 'arrow.down.and.line.horizontal.and.arrow.up', action: () => setUI(previous => ({ ...previous, expanded: [] })) },
       SEPARATOR, { label: '导航栏仅显示图标', icon: PanelTop, toggle: true, checked: ui.toolbarIconsOnly, action: checked => setUI(previous => ({ ...previous, toolbarIconsOnly: checked })), preview: checked => <BookmarkBarPreview nodes={viewBookmarks(library, { location: library.rootIds.toolbar })} iconsOnly={checked}/> },
     ]);
   }

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Bell, Bookmark, CalendarClock, Check, Cloud, Copy, Code2, CreditCard, File, FileImage, FileText, Folder, Gauge, Globe, House, LayoutDashboard, Lightbulb, MessageCircle, Monitor, Pause, Pin, Play, Plus, Search, Share2, Sparkles, Table2, Upload, X } from '../icons';
+import { ArrowRight, ArrowUpRight, Bell, Bookmark, CalendarClock, Check, Cloud, Copy, Code2, File, FileImage, FileText, Folder, Gauge, Globe, House, LayoutDashboard, Lightbulb, MessageCircle, Monitor, Pause, Pin, Play, Plus, Search, Share2, Sparkles, Table2, Upload, X } from '../icons';
 import { MODULES, PAGE_TABS, TYPE_LABELS, filterWorkspaceItems } from './workspace-data';
 import './workspace-content.css';
 import { WorkspaceFiles, WorkspaceFilesHeader } from './WorkspaceFiles';
@@ -8,7 +8,8 @@ import WorkspaceSkills from './WorkspaceSkills';
 import WorkspaceShares from './WorkspaceShares';
 import WorkspaceTasks from './WorkspaceTasks';
 import WorkspaceUsage from './WorkspaceUsage';
-import UsageRecordsDialog from './UsageRecordsDialog';
+import { Modal, PlanDialog } from './WorkspaceDialogs';
+import { NativeSheet } from '../StandardDialog';
 import WorkspaceSkillDetail from './WorkspaceSkillDetail';
 import SkillEditor from './SkillEditor';
 import { duplicateSkill, saveSkillDraft } from './skill-management';
@@ -26,27 +27,6 @@ const id = prefix => `${prefix}-${Date.now()}-${Math.random().toString(36).slice
 function IconBadge({ icon: Icon = File, tone = '' }) { return <span className={`aiw-content-icon ${tone}`}><Icon size={20} strokeWidth={1.6} /></span>; }
 function EmptyState({ icon: Icon = Search, title = '没有找到相关内容', description = '换个关键词或筛选条件试试。', action, onAction }) {
   return <div className="aiw-empty"><span className="aiw-empty-icon"><Icon size={30} strokeWidth={1.3} /></span><h3>{title}</h3><p>{description}</p>{action && <button className="aiw-button aiw-button-primary" onClick={onAction}><Plus size={16} />{action}</button>}</div>;
-}
-function Modal({ title, children, onClose, wide = false }) {
-  const ref = useRef(null);
-  const previousFocus = useRef(typeof document === 'undefined' ? null : document.activeElement);
-  useEffect(() => {
-    const node = ref.current;
-    node?.showModal();
-    node?.querySelector('[data-aiw-autofocus]')?.focus({ preventScroll: true });
-    return () => {
-      if (node?.open) node.close();
-      requestAnimationFrame(() => {
-        const target = previousFocus.current;
-        // Do not steal focus if an action opened another page or dialog.
-        if (node?.open || !target?.isConnected || target.closest('[inert]') || !target.getClientRects().length) return;
-        if (document.activeElement === document.body || document.activeElement === target || node?.contains(document.activeElement)) target.focus?.({ preventScroll: true });
-      });
-    };
-  }, []);
-  return <dialog ref={ref} aria-label={title} className={`aiw-content-dialog ${wide ? 'aiw-dialog-wide' : ''}`} onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose(); }} onKeyDown={event => { if (event.key === "Escape") event.stopPropagation(); }} onClick={event => { if (event.target === event.currentTarget) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose(); } }}>
-    <div className="aiw-dialog-heading"><h2>{title}</h2><button className="aiw-content-icon-button" aria-label="关闭对话框" onClick={onClose}><X size={18} /></button></div>{children}
-  </dialog>;
 }
 function CreateForm({ page, onClose, onSave, defaultType }) {
   const [name, setName] = useState(''); const [description, setDescription] = useState(''); const [type, setType] = useState(defaultType || ({ files: 'doc', skills: 'prompt', tasks: 'daily', assets: 'board', bookmarks: 'AI', shares: 'chat' })[page] || 'cloud');
@@ -280,6 +260,8 @@ export default function WorkspaceContent({ wallpaper, active = true, page = 'cha
     {shareItem && <ShareOutput item={shareItem} onClose={() => setShareItem(null)}/>}
     {(skillEditor || (create && page === 'skills')) && <SkillEditor item={skillEditor} onClose={() => { setSkillEditor(null); setCreate(false); }} onSave={saveEditedSkill}/>}
     {create && page !== 'skills' && <CreateForm page={page} defaultType={typeof create === 'string' ? create : undefined} onClose={() => setCreate(false)} onSave={saveCreated}/>}
-    {plans === 'records' ? <UsageRecordsDialog onClose={() => setPlans(false)}/> : plans === 'coupons' ? <Modal title="购买重置券" onClose={() => setPlans(false)}><div className="aiw-detail-body"><p>使用重置券，可立即开启新的用量周期。</p><p className="aiw-form-note">当前为界面演示，不会生成订单或扣费。</p></div></Modal> : plans && <Modal title="会员计划" onClose={() => setPlans(false)}><div className="aiw-detail-body"><p className="aiw-form-note">用于比较框架的权益示例，不会产生订单或扣费。</p><div className="aiw-plan-options">{[['标准版', '日常提问与轻量探索'], ['专业版', '更多用量，支持深度工作'], ['进阶版', '高频协作与复杂任务']].map(([title, text]) => <article key={title}><CreditCard size={18}/><h3>{title}</h3><p>{text}</p>{title === '专业版' && <span className="aiw-status">当前示例计划</span>}</article>)}</div></div></Modal>}
+    {plans && <NativeSheet request={{kind:'usage', plans}} onClose={() => setPlans(false)}>
+      <PlanDialog plans={plans} onClose={() => setPlans(false)}/>
+    </NativeSheet>}
   </section>;
 }

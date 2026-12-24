@@ -3,12 +3,12 @@ import { useRef } from 'react';
 import { useWindBrandMotion } from './themes/useWindBrandMotion';
 import WorkspaceBoard from './board/WorkspaceBoard';
 import { PromotionInlineCarousel } from './PromotionInlineCarousel';
-import { spaceColors } from '../spaceColors';
+import { brandMarkColor } from '../spaceColors';
 
 function BrandMark({ appIconIndex, spaceColor }) {
   if (appIconIndex > 0) return <img className="brand-mark brand-mark-app-icon" src={`/personalized-home-2-0/asset/images/app-icons/${appIconIndex + 1}.webp`} alt="" width="60" height="60" draggable="false"/>;
-  const colorIndex = spaceColors.findIndex(item => item.tintColor.toLowerCase() === spaceColor.toLowerCase());
-  if (colorIndex > 0) return <span className="brand-mark brand-mark-tinted" style={{ '--brand-mark-color':spaceColors[colorIndex].color }} aria-hidden="true" />;
+  const color = brandMarkColor(spaceColor);
+  if (color) return <span className="brand-mark brand-mark-tinted" style={{ '--brand-mark-color':color }} aria-hidden="true" />;
   return <span className="brand-mark brand-mark-default" aria-hidden="true" />;
 }
 

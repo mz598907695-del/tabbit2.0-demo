@@ -32,7 +32,7 @@ const benefitEntries: Array<{ title:string; detail:string; value?:string; icon:M
   { title:'邀好友领专业版会员', detail:'好友助力解锁专属权益', icon:Gift, chevron:true },
 ];
 
-export default function ProfileMenu({ anchor, onClose }:{ anchor:HTMLElement; onClose:()=>void }) {
+export default function ProfileMenu({ anchor, onClose, onNotifications }:{ anchor:HTMLElement; onClose:()=>void; onNotifications?:()=>void }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const notificationButtonRef = useRef<HTMLButtonElement>(null);
   const [notificationOpen, setNotificationOpen] = useState(false);
@@ -82,7 +82,7 @@ export default function ProfileMenu({ anchor, onClose }:{ anchor:HTMLElement; on
       <header className="profile-menu-info">
         <img src={profileAvatar} alt="" draggable={false}/>
         <div className="profile-menu-identity"><strong>李子维</strong><span>标准版</span></div>
-        <button ref={notificationButtonRef} type="button" className="profile-menu-bell" data-notification-trigger aria-label="通知" aria-expanded={notificationOpen} onClick={() => setNotificationOpen(open => !open)}><Bell size={17}/><i aria-hidden="true"/></button>
+        <button ref={notificationButtonRef} type="button" className="profile-menu-bell" data-notification-trigger aria-label="通知" aria-expanded={notificationOpen} onClick={onNotifications ?? (() => setNotificationOpen(open => !open))}><Bell size={17}/><i aria-hidden="true"/></button>
         <button type="button" className={`profile-menu-upgrade${remaining <= 10 ? ' is-low-usage' : ''}`}><UpgradeBoltIcon size={14}/><span>升级</span></button>
       </header>
     </section>

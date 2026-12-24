@@ -13,6 +13,7 @@ import SidebarToggleIcon from './SidebarToggleIcon';
 import SidebarResizeHandle from './SidebarResizeHandle';
 import { SIDEBAR_WIDTH_DEFAULT } from './sidebar-width';
 import { WorkspaceSettingsContext } from './WorkspaceSchemeSettings';
+import { Popover as NativePopover } from '../../browser/BrowserMenus';
 import WorkspaceNotificationsPopover from './WorkspaceNotificationsPopover';
 import { updateWorkspaceChat, deleteWorkspaceChats } from './workspace-chat-actions';
 import { WorkspaceNavigationSlot } from './workspace-secondary-context';
@@ -312,7 +313,10 @@ export default function AIWorkspace({ children, homeTools, wallpaper, reflection
         <div ref={setNavigationSlot} className="aiw-secondary-slot" inert={Boolean(modal) || (navigationOverlay && open)}/>
       </header>
     </div></WorkspaceNavigationSlot.Provider>
-    {notificationOpen && <WorkspaceNotificationsPopover anchor={notificationAnchor} initialEntry={notificationEntry} onClose={closeNotifications}/>}
+    {notificationOpen && <NativePopover anchor={notificationAnchor} data={{kind:'notifications', initialEntry:notificationEntry}}
+      onAction={() => {}} onClose={() => closeNotifications(false)}>
+      <WorkspaceNotificationsPopover anchor={notificationAnchor} initialEntry={notificationEntry} onClose={closeNotifications}/>
+    </NativePopover>}
     {modal && <dialog ref={dialogRef} className={`aiw-dialog aiw-${modal}-dialog`} aria-labelledby="aiw-dialog-title" onCancel={event => { event.preventDefault(); setModal(null); }} onClick={event=>{if(event.target===event.currentTarget){const rect=event.currentTarget.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)setModal(null);}}}>
       <div className="aiw-dialog-heading"><h2 id="aiw-dialog-title">{modal === 'search' ? '搜索全部内容' : '选择适合你的工作方式'}</h2><button className="aiw-icon-button" aria-label="关闭窗口" onClick={()=>setModal(null)}><X size={18}/></button></div>
       {modal === 'search' ? <>

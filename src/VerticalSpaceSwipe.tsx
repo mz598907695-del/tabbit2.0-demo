@@ -1,11 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { usePageSwipe } from './personalized-home-2-0/usePageSwipe';
 import { publishSpaceGesture } from './spaceTransition';
+import { SpaceOverviewIcon } from './browser/BrowserIcons';
 import SpaceIcon, { type SpaceAppearance } from './SpaceIcon';
 
 type Preview = { from:number; to:number; progress:number };
-type Props = { renderPreview:(spaceId:number)=>ReactNode; children:ReactNode; spaces:SpaceAppearance[]; spaceId:number; spaceIds:number[]; onSelect:(id:number)=>void; collapsed:boolean };
-export default function VerticalSpaceSwipe({ renderPreview, children, spaces, spaceId, spaceIds, onSelect, collapsed }:Props) {
+type Props = { onOverview:()=>void; renderPreview:(spaceId:number)=>ReactNode; children:ReactNode; spaces:SpaceAppearance[]; spaceId:number; spaceIds:number[]; onSelect:(id:number)=>void; collapsed:boolean };
+export default function VerticalSpaceSwipe({ onOverview, renderPreview, children, spaces, spaceId, spaceIds, onSelect, collapsed }:Props) {
   const root = useRef<HTMLDivElement>(null);
   const tooltipId = useId();
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -90,18 +91,27 @@ export default function VerticalSpaceSwipe({ renderPreview, children, spaces, sp
     {children}
     {preview && <div className="vertical-space-preview" inert aria-hidden="true" style={{transform:`translateX(${previewDirection*(1-animatedProgress)*100}%)`,opacity:animatedProgress}}>{renderPreview(spaceIds[preview.to])}</div>}
     <div className={`vertical-sidebar-footer ${directManipulation ? 'is-space-gesturing' : ''}`} inert={collapsed} aria-hidden={collapsed || undefined} data-tauri-drag-region>
-      <div className="space-switcher" data-tauri-drag-region>{spaceIds.map((id, slot) => {
+      <div className="space-switcher" hidden={spaceIds.length < 2} data-tauri-drag-region>{spaceIds.map((id, slot) => {
         const weight = preview ? slot === preview.from ? 1 - animatedProgress : slot === preview.to ? animatedProgress : 0 : slot === index ? 1 : 0;
+        const running = spaces[id].agentRunning;
         const tipId = `${tooltipId}-${id}`;
-        return <button key={id} aria-label={`切换到${spaces[id].name}`} aria-describedby={tipId} aria-current={id === spaceId ? 'page' : undefined} onClick={() => { window.clearTimeout(settleTimer.current); publishSpaceGesture(null); previewRef.current=null; setPreview(null); setSettling(null); onSelect(id); }}>
+        return <button key={id} data-space-dot={id} data-agent-running={running || undefined} aria-label={`切换到${spaces[id].name}`} aria-describedby={tipId} aria-current={id === spaceId ? 'page' : undefined} onClick={() => { window.clearTimeout(settleTimer.current); publishSpaceGesture(null); previewRef.current=null; setPreview(null); setSettling(null); onSelect(id); }}>
           <span className="space-indicator-image" style={{opacity:weight,transform:`scale(${.45 + .55 * weight})`}}><SpaceIcon space={spaces[id]}/></span>
           <i style={{opacity:1-weight,transform:`scale(${1 - .5 * weight})`}}/>
           <span id={tipId} role="tooltip" className="space-indicator-tooltip">
-            <span>{spaces[id].name}</span>
+            <span>{spaces[id].name}{running && ' · 执行中'}</span>
             {slot < 9 && <span className="space-tooltip-keys"><kbd>⌥</kbd><kbd>{slot + 1}</kbd></span>}
           </span>
         </button>;
-      })}</div>
+      })}
+        <button className="space-overview-entry" aria-label="空间总览" aria-keyshortcuts="Alt+S" aria-haspopup="dialog" onClick={onOverview}>
+          <SpaceOverviewIcon size={14}/>
+          <span className="space-indicator-tooltip" aria-hidden="true">
+            <span>空间总览</span>
+            <span className="space-tooltip-keys"><kbd>⌥</kbd><kbd>S</kbd></span>
+          </span>
+        </button>
+      </div>
     </div>
   </div>;
 }

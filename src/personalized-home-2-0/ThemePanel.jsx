@@ -47,6 +47,8 @@ export function ThemePanel({
   onPromotion,
   largeTabRadius = true,
   onLargeTabRadius,
+  showBookmarksBar = true,
+  onShowBookmarksBar,
   pageWidth = 'standard',
   onPageWidth,
   onAutoArrange,
@@ -368,6 +370,12 @@ export function ThemePanel({
               <label className="overlay-setting-row overlay-toggle-row">
                 <span className="overlay-setting-label">标签页大圆角</span>
                 <input type="checkbox" checked={largeTabRadius} onChange={event => onLargeTabRadius?.(event.target.checked)} aria-label="标签页大圆角" />
+                <span className="overlay-toggle-track" aria-hidden="true" />
+              </label>
+              <div className="overlay-layout-divider" aria-hidden="true" />
+              <label className="overlay-setting-row overlay-toggle-row">
+                <span className="overlay-setting-label">显示收藏夹栏</span>
+                <input type="checkbox" checked={showBookmarksBar} onChange={event => onShowBookmarksBar?.(event.target.checked)} />
                 <span className="overlay-toggle-track" aria-hidden="true" />
               </label>
               <div className="overlay-layout-divider" aria-hidden="true" />

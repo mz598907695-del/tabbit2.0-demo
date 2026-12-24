@@ -93,7 +93,7 @@
 .tb-model-trigger span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tb-model-trigger svg { flex-shrink: 0; color: var(--nine-color-text-tertiary); transition:transform 240ms var(--nine-motion-easing-standard); }
 .tb-model-trigger.is-open svg { transform:rotate(180deg); }
-.tb-composer-send { display: grid; flex: 0 0 32px; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--nine-radius-full); background: var(--nine-color-fill-action-inverse); color: var(--nine-color-text-on-neutral); cursor: pointer; transition: transform var(--nine-motion-duration-fast), background var(--nine-motion-duration-fast); }
+.tb-composer-send { display: grid; flex: 0 0 32px; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--nine-radius-full); background: var(--composer-send-fill, var(--nine-color-fill-action-inverse)); color: var(--composer-send-icon, var(--nine-color-text-on-neutral)); cursor: pointer; transition: transform var(--nine-motion-duration-fast), background var(--nine-motion-duration-fast); }
 .tb-composer-send:active { transform: scale(.94); }
 .tb-composer-icon.is-open, .tb-model-trigger.is-open { background: var(--nine-color-fill-layer-strong); }
 .tb-composer :is(button, input):focus-visible, .tb-composer-popover :is(button, textarea):focus-visible, .tb-command-dialog :is(button, input, textarea):focus-visible { outline: 1px solid var(--nine-color-border-alpha-regular); outline-offset: -1px; }
@@ -204,7 +204,7 @@
 
 @media (hover: hover) {
   .tb-composer-icon:hover, .tb-model-trigger:hover { background: var(--nine-color-fill-layer-strong); }
-  .tb-composer-send:hover { background: color-mix(in srgb, var(--nine-color-fill-action-inverse), var(--nine-color-text-on-neutral) 15%); }
+  .tb-composer-send:hover { background: color-mix(in srgb, var(--composer-send-fill, var(--nine-color-fill-action-inverse)), var(--nine-color-text-on-neutral) 15%); }
   .tb-composer-primary:hover:not(:disabled) { opacity: .88; }
 }
 @media (max-width: 650px) {

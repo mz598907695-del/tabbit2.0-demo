@@ -16,6 +16,7 @@ export function resolvePreferences(saved = {}, systemDark = false) {
     liquidGlass: typeof saved.liquidGlass === 'boolean' ? saved.liquidGlass : saved.theme === LEGACY_LIQUID_GLASS_THEME,
     wallpaperBlur: saved.wallpaperBlur === true,
     largeTabRadius: saved.largeTabRadius !== false,
+    showBookmarksBar: saved.showBookmarksBar !== false,
     liquidGlassOpacity: Number.isFinite(glassOpacity)
       ? Math.min(100, Math.max(0, Math.round(glassOpacity)))
       : 50,

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { spaceColors } from './spaceColors';
-import { DEFAULT_FILL_PALETTE, isFillColor, readFillPalette, THEME_FILL_PALETTE_EVENT, THEME_FILL_PALETTE_KEY, THEME_FILL_PREVIEW_EVENT, type FillMode, type FillPalette, type FillValue } from './themeFillPalette';
+import { DEFAULT_FILL_PALETTE, fillKey, isFillColor, readFillPalette, THEME_FILL_PALETTE_EVENT, THEME_FILL_PALETTE_KEY, THEME_FILL_PREVIEW_EVENT, type FillMode, type FillPalette, type FillValue } from './themeFillPalette';
 
 function HexInput({ value, label, onChange }: { value:string; label:string; onChange:(value:string) => void }) {
   const [draft, setDraft] = useState(value);
@@ -12,20 +12,20 @@ function HexInput({ value, label, onChange }: { value:string; label:string; onCh
   }} onBlur={() => { if (!isFillColor(draft)) setDraft(value); }}/>;
 }
 
-export default function ThemeFillControls({ activeColor, mode }: { activeColor:string; mode:FillMode }) {
-  const [palette, setPalette] = useState(readFillPalette);
+export default function ThemeFillControls({ activeColor, mode, spaceId }: { spaceId:string; activeColor:string; mode:FillMode }) {
+  const [palette, setPalette] = useState(() => readFillPalette(localStorage, spaceId));
   const [error, setError] = useState('');
   useEffect(() => {
-    const sync = () => setPalette(readFillPalette());
+    const sync = () => setPalette(readFillPalette(localStorage, spaceId));
     sync();
     window.addEventListener(THEME_FILL_PALETTE_EVENT, sync);
     window.addEventListener('storage', sync);
     return () => { window.removeEventListener(THEME_FILL_PALETTE_EVENT, sync); window.removeEventListener('storage', sync); };
-  }, []);
+  }, [spaceId]);
   const preview = (color:string, appearance:FillMode) => window.dispatchEvent(new CustomEvent(THEME_FILL_PREVIEW_EVENT, { detail:{ color, mode:appearance } }));
   const save = (next:FillPalette) => {
     try {
-      localStorage.setItem(THEME_FILL_PALETTE_KEY, JSON.stringify(next));
+      localStorage.setItem(fillKey(THEME_FILL_PALETTE_KEY, spaceId), JSON.stringify(next));
       setPalette(next);
       setError('');
       window.dispatchEvent(new Event(THEME_FILL_PALETTE_EVENT));

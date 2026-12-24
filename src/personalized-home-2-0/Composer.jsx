@@ -1,4 +1,6 @@
-import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { SpaceContext } from '../browser/SpaceContext';
+import { forwardRef, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { Popover as NativePopover } from '../browser/BrowserMenus';
 import ComposerPopover from './ComposerPopover';
 import { ArrowUp, ChevronDown, Folder, Globe, Lightbulb, Paperclip, Plus, Star, X } from "./icons";
 import { COMMAND_STORAGE_KEY, DEFAULT_COMMANDS, formatAttachmentSize, isPreviewableImage, partitionAttachments, readCustomCommands } from './composer-data';
@@ -26,6 +28,7 @@ const INLINE_PANEL_LABELS = { add: '添加参考内容' };
 
 export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOverlayChange, externalOverlayOpen = false, initialSkill = null, initialQuery = '', initialDraft = null, simple = false }, ref) {
   const id = useId();
+  const { startAgentTask } = useContext(SpaceContext);
   const [query, setQuery] = useState(initialDraft?.query ?? initialQuery);
   const [skill, setSkill] = useState(initialDraft ? initialDraft.skill : initialSkill);
   const skillRef = useRef(null);
@@ -332,6 +335,14 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
   function submit(event) {
     event?.preventDefault();
     if (compositionRef.current || !canSend) { focusInput(); return; }
+    const command = query.trim();
+    const taskCount = command === '执行多个任务' ? 4 : command === '执行任务' ? 1 : 0;
+    if (taskCount && startAgentTask && !simple && !onHandoff && !skill && !filesRef.current.length && !references.length) {
+      closeOverlays();
+      setQuery('');
+      startAgentTask(taskCount);
+      return;
+    }
     if (modelSelection.multiple && modelSelection.models.length < MIN_REPLY_MODELS) {
       setOverlay('model');
       return;
@@ -453,18 +464,22 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
     </ComposerExpansion>
     </div>
 
-    {overlay === 'model' && <ComposerPopover anchor={triggers.current.model} kind="model" id={`${id}-model`} label="选择模型" width={280} maxHeight={430} onClose={closePopover}>
+    {overlay === 'model' && <NativePopover anchor={triggers.current.model} data={{kind:'model',selection:modelSelection}}
+      onAction={action => { if (action?.selection) setModelSelection(action.selection); }} onClose={closePopover}>
+      <ComposerPopover anchor={triggers.current.model} kind="model" id={`${id}-model`} label="选择模型" width={280} maxHeight={430} onClose={closePopover}>
       <ComposerModelMenu selection={modelSelection}
         onSelect={name => { setModelSelection(current => toggleReplyModel(current, name)); if (!modelSelection.multiple) closePopover(); }}
         onModeChange={multiple => setModelSelection(current => setReplyModelMode(current, multiple))}/>
-    </ComposerPopover>}
+    </ComposerPopover></NativePopover>}
 
     {taskMode && overlay === 'project' && <TaskMountMenus key={overlay} kind={overlay} anchor={triggers.current[overlay]} id={`${id}-${overlay}`} Popover={ComposerPopover} onClose={closePopover}
       projects={projects} onCreateProject={createProject} selectedProjectId={selectedProjectId} onSelectProject={selectProject}
       onRenameProject={renameProject} onDeleteProject={deleteProject} onCreateFromFolder={createProjectFromFolder}
       runLocation={runLocation} onRunLocationChange={setRunLocation} />}
-    {localTask && overlay === 'approval' && <LocalTaskMenus anchor={triggers.current.approval} id={`${id}-approval`} Popover={ComposerPopover} onClose={closePopover}
-      approvalPolicy={approvalPolicy} onApprovalPolicyChange={setApprovalPolicy} />}
+    {localTask && overlay === 'approval' && <NativePopover anchor={triggers.current.approval} data={{kind:'approval',policy:approvalPolicy}}
+      onAction={index => { if (typeof index === 'number' && APPROVAL_POLICIES[index]) setApprovalPolicy(APPROVAL_POLICIES[index].id); }}
+      onClose={closePopover}><LocalTaskMenus anchor={triggers.current.approval} id={`${id}-approval`} Popover={ComposerPopover} onClose={closePopover}
+      approvalPolicy={approvalPolicy} onApprovalPolicyChange={setApprovalPolicy} /></NativePopover>}
 
     {commandEditor && <ComposerIdeasManager initialCreate={commandEditor === 'create'} customCommands={customCommands} onSave={saveCommand} onDelete={deleteCommand} onClose={() => setCommandEditor(false)} returnFocus={triggers.current.ideas} owner={id} />}
   </div>;

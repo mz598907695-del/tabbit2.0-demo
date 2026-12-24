@@ -1,0 +1,89 @@
+:root {
+  --app-font-family:"PingFang SC",sans-serif;
+  /* AppKit's NSPopover content corner, in points at the WebView's 1:1 scale. */
+  --popover-radius:20px;
+}
+* { box-sizing:border-box; -webkit-user-select:none; }
+body { margin:0; font-family:"PingFang SC",sans-serif; -webkit-font-smoothing:antialiased; }
+button { font:inherit; border:0; padding:0; background:none; color:inherit; }
+body .browser-more-menu-position, body .profile-menu.dropdown-surface,
+body .browser-ideas-menu.dropdown-surface, body .space-menu.dropdown-panel, body .tab-list-panel.dropdown-panel, body :is(.action-menu,.aiwp-sort-menu,.aiws-filter-popover).dropdown-panel {
+  position:fixed;
+  inset:0 auto auto 0 !important;
+  width:100% !important;
+  max-height:100vh !important;
+}
+html[data-mode] body :is(.aiw-notifications-popover,.action-menu,.aiwp-sort-menu,.aiws-filter-popover,.tab-list-panel,.browser-more-menu,.space-menu,.profile-menu,.browser-ideas-menu) {
+  --row-radius:calc(var(--popover-radius) - var(--row-inset,var(--dropdown-padding)));
+  outline:none;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  animation:none;
+  overflow-y:auto;
+  scrollbar-width:none;
+}
+body :is(.profile-menu,.browser-ideas-menu).dropdown-surface {
+  --dropdown-padding:8px;
+  padding:var(--dropdown-padding);
+}
+body .browser-ideas-menu.dropdown-surface { height:100vh; }
+.browser-ideas-list { scrollbar-width:none; }
+
+/* Keep the row after each 0.5px divider on a whole point. AppKit receives
+   an integer scrollHeight, so a fractional total would pad the bottom edge. */
+body :is(.space-menu,.browser-more-menu) > .dropdown-divider-container {
+  padding-bottom:2.5px;
+}
+
+/* 28px rows can fit a 14px radius. Inset their backgrounds by another 2px
+   without moving the icons, labels, shortcuts or dividers. */
+body .browser-more-menu.dropdown-panel {
+  --row-inset:6px;
+  padding-bottom:var(--row-inset);
+}
+body .browser-more-group > button {
+  width:auto;
+  margin-inline:calc(var(--row-inset) - var(--dropdown-padding));
+  padding-inline:calc(12px - var(--row-inset));
+}
+body :is(.action-menu,.aiwp-sort-menu,.aiws-filter-popover,.tab-list-panel) > button,
+body .space-menu > button,
+body .browser-more-group > button,
+body .profile-menu :is(.profile-menu-shortcuts,.profile-menu-browser-entries,.profile-menu-benefits) > button,
+body .browser-ideas-menu .browser-idea-row {
+  border-radius:var(--row-radius);
+}
+body .browser-ideas-footer button { border-radius:calc(var(--row-radius) - 4px); }
+body .browser-idea-row .browser-idea-more { border-radius:calc(var(--row-radius) - 6px); }
+
+.tab-list-panel .new-tab-page-icon {
+  background:var(--tab-theme-color, #a3a3a3);
+  -webkit-mask:url('../assets/new-tab-favicon.svg') center / contain no-repeat;
+}
+
+body :is(.action-menu,.aiwp-sort-menu,.aiws-filter-popover) .dropdown-heading { margin:0; }
+
+#menu.personalized-home .tb-composer-popover {
+  position:fixed;
+  inset:0 auto auto 0;
+  width:100%;
+  max-height:min(430px,100vh);
+  background:transparent;
+  border-radius:0;
+  box-shadow:none;
+  outline:none;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+  animation:none;
+}
+body .action-menu > button:disabled { opacity:.35; }
+
+#menu.personalized-home .aiw-notifications-popover {
+  inset:0;
+  width:100%;
+  height:100vh;
+  overflow:hidden;
+}

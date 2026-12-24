@@ -1,5 +1,6 @@
+import { ChoicePopover } from '../../browser/BrowserMenus';
 import React, { useEffect, useRef, useState } from 'react';
-import { OutputSort, OutputGridView, OutputListView, OutputFolder, OutputGlobe, OutputDocument, Image, OutputTable, Paperclip, OutputCollection, OutputAppWindow, ArrowDownUp, Check, ChevronLeft, ChevronRight, Grid2X2, List, MessageCircle, RefreshCw, Search, X } from '../icons';
+import { OutputSort, OutputGridView, OutputListView, OutputFolder, OutputGlobe, OutputDocument, Image, OutputTable, Paperclip, OutputCollection, OutputAppWindow, ArrowDownUp, ChevronLeft, ChevronRight, Grid2X2, List, MessageCircle, RefreshCw, Search, X } from '../icons';
 import './workspace-page-header.css';
 import '../../styles/dropdown.css';
 import { AlarmClock, Start, Pause } from '../icons';
@@ -110,14 +111,11 @@ export default function WorkspacePageHeader({ page, title, action, onAction, tab
       {(searchable || filters || hasViews || onRefresh) && <div className="aiwp-toolbar-actions">
         {unifiedSearch && searchControl}
         {filters}
-        {searchable && <div ref={sortRef} className="aiwp-sort-control" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSortOpen(false); }} onKeyDown={event => { if (event.key === 'Escape' && sortOpen) { event.stopPropagation(); setSortOpen(false); sortTrigger.current?.focus(); } }}>
+        {searchable && <div ref={sortRef} className="aiwp-sort-control" onBlur={event => { if ((event.relatedTarget || event.currentTarget.querySelector('.dropdown-panel')) && !event.currentTarget.contains(event.relatedTarget)) setSortOpen(false); }} onKeyDown={event => { if (event.key === 'Escape' && sortOpen) { event.stopPropagation(); setSortOpen(false); sortTrigger.current?.focus(); } }}>
           <button ref={sortTrigger} className="aiwp-icon-button" aria-label={`${title}排序方式`} title={`排序：${SORT_OPTIONS.find(([value]) => value === ui.sort)?.[1]}`} aria-haspopup="menu" aria-expanded={sortOpen} aria-pressed={ui.sort !== 'recent'} onClick={() => setSortOpen(value => !value)}>{['files','tasks','shares'].includes(page) ? <OutputSort size={16}/> : <ArrowDownUp size={16}/>}</button>
-          {sortOpen && <div className="aiwp-sort-menu dropdown-panel" role="menu" aria-label={`${title}排序`} onKeyDown={event => {
-            const buttons = [...event.currentTarget.querySelectorAll('button')];
-            const index = buttons.indexOf(document.activeElement);
-            const next = event.key === 'ArrowDown' ? (index + 1) % buttons.length : event.key === 'ArrowUp' ? (index - 1 + buttons.length) % buttons.length : event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : undefined;
-            if (next !== undefined) { event.preventDefault(); buttons[next].focus(); }
-          }}><h2 className="dropdown-heading">排序</h2>{SORT_OPTIONS.map(([value, label]) => <button key={value} role="menuitemradio" aria-checked={ui.sort === value} onClick={() => { setUI({ sort: value }); setSortOpen(false); sortTrigger.current?.focus(); }}><span>{label}</span><span className="dropdown-item-trailing">{ui.sort === value && <Check size={16}/>}</span></button>)}</div>}
+          {sortOpen && <ChoicePopover anchor={sortTrigger.current} label={`${title}排序`} heading="排序"
+            options={SORT_OPTIONS} value={ui.sort} onChange={sort => setUI({sort})}
+            onClose={() => { setSortOpen(false); sortTrigger.current?.focus(); }}/>}
         </div>}
         {['files','tasks'].includes(page) && hasViews && <div className="aiwp-toolbar-divider" role="separator" aria-orientation="vertical"/>}
         {hasViews && <div className="aiwp-views" role="group" aria-label={`${title}视图`}>

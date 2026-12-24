@@ -179,3 +179,22 @@ test('single gradient starts at saturation 20 and opacity 80 despite legacy cont
   assert.equal(api.resolveFillOpacity('#47b2ff','light',api.readFillPalette(store),60),80);
   assert.equal(api.resolveFillOpacity('#47b2ff','dark',api.readFillPalette(store),40),80);
 });
+
+test('space fill adjustments preserve legacy values and other spaces across reload', () => {
+  const store = storage();
+  const host = {localStorage:store, window:{dispatchEvent:()=>{}}, Event};
+  const api = modules(host)(resolve('src/themeFillPalette.ts'));
+  api.updateFillStrength(62);
+  api.updateFillOpacity(75);
+  api.updateFillStrength(0, '0');
+  api.updateFillOpacity(0, '1');
+  const saved = modules(host)(resolve('src/themeFillPalette.ts'));
+  assert.equal(saved.resolveFillStrength('0'), 0);
+  assert.equal(saved.resolveFillStrength('1'), 62);
+  assert.equal(saved.readFillControls('0').opacity, 75);
+  assert.equal(saved.readFillControls('1').opacity, 0);
+  assert.equal(saved.readFillControls('2').opacity, 75);
+  const palette = saved.readFillPalette(store);
+  assert.notDeepEqual(saved.resolveMergedGradient('#47b2ff','light',palette,'0'),
+    saved.resolveMergedGradient('#47b2ff','light',palette,'1'));
+});

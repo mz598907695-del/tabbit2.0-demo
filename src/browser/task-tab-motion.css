@@ -1,0 +1,53 @@
+@property --task-progress { syntax:"<number>"; inherits:true; initial-value:0; }
+@property --task-length { syntax:"<number>"; inherits:true; initial-value:200; }
+@keyframes task-lap { to { --task-progress:1000; } }
+@keyframes task-length { from { --task-length:200; } to { --task-length:500; } }
+:is(.vertical-tab,.horizontal-tab):has(> .task-tab-motion) {
+  position:relative;
+  isolation:isolate;
+}
+.task-tab-motion {
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  border-radius:inherit;
+  pointer-events:none;
+  animation:task-lap var(--lap,4s) linear infinite,task-length 2.5s ease-in-out alternate infinite;
+}
+.task-tab-motion > span {
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  overflow:hidden;
+}
+.task-tab-motion > span > i {
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  width:max(100%,32px);
+  aspect-ratio:1;
+  background-image:url('../assets/task-tab-light.webp');
+  background-size:800% auto;
+  opacity:.3;
+}
+.task-tab-motion > svg { position:absolute; inset:0; width:100%; height:100%; stroke-width:.5; overflow:visible; }
+.task-tab-motion rect {
+  x:.25px; y:.25px;
+  width:calc(100% - .5px);
+  height:calc(100% - .5px);
+  rx:min(15.75px,calc(var(--tab-radius) - .25px));
+}
+.task-trail-base { stroke:#595959; }
+.task-trail-segment {
+  stroke-dasharray:calc(var(--task-length) / 40) calc(1000 - var(--task-length) / 40);
+  stroke-dashoffset:calc(-1 * var(--task-progress) - var(--task-length) * var(--segment) / 40);
+}
+[data-mode="dark"] .task-trail-base { stroke:white; }
+[data-mode="dark"] .task-tab-motion > span > i {
+  background-image:url('../assets/task-tab-dark.webp');
+  filter:contrast(.88) brightness(1.13636);
+}
+@media (prefers-reduced-motion:reduce) {
+  .task-tab-motion { animation:none; --task-length:440; --task-progress:110; }
+}

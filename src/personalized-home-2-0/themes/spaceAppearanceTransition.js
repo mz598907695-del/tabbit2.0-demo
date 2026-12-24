@@ -5,7 +5,7 @@ const marker = 'data-space-appearance-preview';
 const properties = ['color', 'background-color', 'box-shadow', 'border-color', 'border-width', 'filter', 'backdrop-filter', '-webkit-backdrop-filter'];
 const material = '.personalized-home :is(.tb-composer-surface, .promotion-inline-carousel, .corner-promotion .promotion-card)';
 const groups = [
-  ['.content-container', null], ['.content-container', '::after'], ['.container-fill', '::after'],
+  ['.content-container', null], ['.container-fill', '::after'],
   ['.personalized-home .board-card', null], ['.personalized-home .board-card', '::before', true], ['.personalized-home .board-card', '::after'],
   [material, '::before', true], [material, '::after'],
   ['.personalized-home .aiw-navigation', null], ['.personalized-home .aiw-launcher', null],

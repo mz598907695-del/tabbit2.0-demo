@@ -1,4 +1,30 @@
+mod space_dialog;
+use space_dialog::space_dialog;
 pub mod audio_visualizer;
+#[cfg(target_os = "macos")]
+mod overview_toolbar;
+#[cfg(target_os = "macos")]
+use overview_toolbar::overview_toolbar;
+#[cfg(not(target_os = "macos"))]
+#[tauri::command]
+fn overview_toolbar() -> Result<(), String> {
+    Err("The native overview toolbar requires macOS".into())
+}
+
+#[cfg(target_os = "macos")]
+mod menu_popover;
+#[cfg(not(target_os = "macos"))]
+#[tauri::command]
+fn menu_popover() -> Result<(), String> {
+    Err("Native popovers require macOS".into())
+}
+#[cfg(target_os = "macos")]
+use menu_popover::{context_menu, menu_popover};
+#[cfg(not(target_os = "macos"))]
+#[tauri::command]
+fn context_menu() -> Result<(), String> {
+    Err("Native menus require macOS".into())
+}
 
 #[cfg(target_os = "macos")]
 use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
@@ -292,7 +318,7 @@ fn install_trackpad_phases(window: tauri::WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![update_glass, set_window_appearance, page_switch_haptic, record_swipe_trace, set_app_icon, audio_visualizer::audio_visualizer_start, audio_visualizer::audio_visualizer_sample, audio_visualizer::audio_visualizer_stop, audio_visualizer::audio_visualizer_output])
+        .invoke_handler(tauri::generate_handler![space_dialog, menu_popover, context_menu, overview_toolbar, update_glass, set_window_appearance, page_switch_haptic, record_swipe_trace, set_app_icon, audio_visualizer::audio_visualizer_start, audio_visualizer::audio_visualizer_sample, audio_visualizer::audio_visualizer_stop, audio_visualizer::audio_visualizer_output])
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())

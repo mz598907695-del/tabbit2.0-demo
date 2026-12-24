@@ -44,7 +44,6 @@ export default function WorkspaceNotificationsPopover({ anchor, align = 'left', 
     anchor.setAttribute('aria-expanded', 'true');
     anchor.setAttribute('aria-controls', 'aiw-notifications-dropdown');
     anchor.setAttribute('aria-haspopup', 'dialog');
-    panel.querySelector('[role="tab"][aria-selected="true"]')?.focus({ preventScroll:true });
     return () => {
       panel.hidePopover?.();
       attributes.forEach((name,index) => previous[index] === null ? anchor.removeAttribute(name) : anchor.setAttribute(name, previous[index]));

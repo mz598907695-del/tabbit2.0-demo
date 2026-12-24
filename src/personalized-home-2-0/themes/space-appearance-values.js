@@ -1,11 +1,22 @@
 export const appearanceProgress = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 
+const colorAppearanceKey = 'tabbit-color-window-appearance-v1';
+
+export function readColorAppearance(storage, spaceId) {
+  const mode = storage.getItem(colorAppearanceKey + ':' + spaceId) ?? storage.getItem(colorAppearanceKey);
+  return mode === 'light' || mode === 'dark' ? mode : 'system';
+}
+
+export function saveColorAppearance(storage, spaceId, mode) {
+  storage.setItem(colorAppearanceKey + ':' + spaceId, mode);
+}
+
 export function readSpaceAppearance(storage, spaceId, systemDark = false) {
   const theme = storage.getItem(`tabbit-glass-theme:${spaceId}`) || 'light';
   const source = storage.getItem(`tabbit-glass-theme-source:${spaceId}`);
   const gallery = source ? source === 'gallery' : !['light', 'dark', 'cream', 'mint'].includes(theme);
   const saved = gallery ? storage.getItem(`tabbit-glass-theme-appearance:${spaceId}`)
-    : storage.getItem('tabbit-color-window-appearance-v1') || 'system';
+    : readColorAppearance(storage, spaceId);
   return saved === 'dark' || saved === 'light' ? saved : systemDark ? 'dark' : 'light';
 }
 

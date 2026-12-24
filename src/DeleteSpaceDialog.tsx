@@ -22,7 +22,7 @@ export default function DeleteSpaceDialog({ onCancel, onConfirm }: { onCancel: (
     };
   }, [onCancel]);
 
-  return createPortal(<dialog ref={ref} tabIndex={-1} className="delete-space-dialog" role="alertdialog" aria-labelledby="delete-space-title" aria-describedby="delete-space-description" onCancel={(event) => { event.preventDefault(); onCancel(); }}>
+  return createPortal(<dialog ref={ref} tabIndex={-1} className="space-sheet delete-space-dialog" role="alertdialog" aria-labelledby="delete-space-title" aria-describedby="delete-space-description" onCancel={(event) => { event.preventDefault(); onCancel(); }}>
     <div className="delete-space-content">
       <img className="delete-space-warning" src={warningIcon} alt="" draggable={false}/>
       <h2 id="delete-space-title">删除空间</h2>

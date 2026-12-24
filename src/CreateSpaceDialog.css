@@ -1,4 +1,4 @@
-.create-space-dialog { width: 400px; text-align: left; }
+.create-space-dialog { width: 400px; text-align: left; overflow: visible; }
 .delete-space-dialog.create-space-dialog[open] { gap: 16px; }
 .create-space-intro { display: flex; flex-direction: column; gap: 4px; width: 100%; }
 .create-space-intro h2 { font-size: var(--font-size-18); line-height: var(--font-line-height-18); font-weight: 500; }
@@ -8,3 +8,4 @@
 .create-space-themes button span { display: block; width: 28px; height: 28px; border-radius: 50%; background: var(--theme-color); }
 .create-space-themes button.selected { box-shadow: inset 0 0 0 2px var(--theme-color); }
 .create-space-themes button:hover span { filter: brightness(.95); }
+.create-space-dialog .edit-space-icon-picker { max-height: min(340px, calc(50vh - 36px)); }

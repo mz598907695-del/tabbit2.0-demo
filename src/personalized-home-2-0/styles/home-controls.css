@@ -13,6 +13,7 @@
   z-index: 5;
 }
 .theme-button,
+.demo-plan-button,
 .aiw-shell .aiw-launcher {
   width: 32px;
   height: 32px;
@@ -26,6 +27,13 @@
   line-height: 16px;
   transition: scale 280ms var(--nine-motion-easing-standard);
 }
+.demo-plan-switch { position:absolute; right:12px; bottom:12px; z-index:21; }
+.demo-plan-switch .demo-plan-button {
+  width:auto; padding:0 10px 0 12px; gap:6px; font-size:12px; font-weight:500;
+}
+.demo-plan-button:is(:hover,[aria-expanded="true"]) { box-shadow:inset 0 0 0 20px var(--nine-color-fill-layer-muted); }
+.demo-plan-switch .aiwp-sort-menu { position:absolute; right:0; top:auto; bottom:calc(100% + 8px); }
+.demo-plan-switch + .corner-promotion { bottom:54px; }
 /* Home fills and blur are shared with the sidebar in host-workspace.css. */
 .aiw-shell.has-content .aiw-launcher { background: transparent; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {

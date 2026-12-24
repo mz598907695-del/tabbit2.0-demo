@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appearanceProgress, appearanceColorMix, appearanceFillMix, readSpaceAppearance } from '../../src/personalized-home-2-0/themes/space-appearance-values.js';
+import { appearanceProgress, appearanceColorMix, appearanceFillMix, readSpaceAppearance, saveColorAppearance } from '../../src/personalized-home-2-0/themes/space-appearance-values.js';
 
 const storage = values => ({ getItem:key => values[key] ?? null });
 
-test('gallery appearance belongs to the destination space, while color spaces use their saved global appearance', () => {
+test('gallery appearance belongs to the destination space, while legacy color spaces retain their previous appearance', () => {
   const saved = storage({
     'tabbit-glass-theme:1':'wallpaper-example', 'tabbit-glass-theme-appearance:1':'dark',
     'tabbit-glass-theme:2':'light', 'tabbit-glass-theme-appearance:2':'dark',
@@ -40,4 +40,15 @@ test('the window veil blends the light ten-percent endpoint into the dark gradie
   assert.ok(mixed.endsWith('100%)'));
   assert.ok(!mixed.includes('calc(99%'));
   assert.ok(mixed.includes('rgba(245, 245, 245, .1), rgba(26, 26, 26, .2)'));
+});
+
+test('color appearance is isolated, including an explicit system choice', () => {
+  const values = new Map([['tabbit-color-window-appearance-v1', 'dark']]);
+  const store = { getItem:key => values.get(key) ?? null, setItem:(key,value) => values.set(key,value) };
+  saveColorAppearance(store, '0', 'light');
+  saveColorAppearance(store, '1', 'system');
+  assert.equal(readSpaceAppearance(store, '0', true), 'light');
+  assert.equal(readSpaceAppearance(store, '1', true), 'dark');
+  assert.equal(readSpaceAppearance(store, '1', false), 'light');
+  assert.equal(readSpaceAppearance(store, '2', false), 'dark');
 });

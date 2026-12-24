@@ -1,0 +1,226 @@
+#import <Cocoa/Cocoa.h>
+#import "web_first_frame.h"
+
+// This window owns one reusable, isolated web view. It has no Tauri bridge.
+@interface TBMenuPanel : NSObject <NSPopoverDelegate, WKScriptMessageHandler, WKNavigationDelegate>
+@property(nonatomic, strong) NSPopover *popover;
+@property(nonatomic, strong) WKWebView *content;
+@property(nonatomic, weak) WKWebView *owner;
+@property(nonatomic) unsigned int session;
+@property(nonatomic) NSRect anchor;
+@property(nonatomic) BOOL ready;
+@property(nonatomic) NSSize profileSize;
+@property(nonatomic) BOOL profile;
+@property(nonatomic, copy) NSString *payload;
+@property(nonatomic, copy) NSString *document;
+@end
+
+@implementation TBMenuPanel
+- (instancetype)init {
+    if (!(self = [super init])) return nil;
+    WKWebViewConfiguration *config = [WKWebViewConfiguration new];
+    config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
+    [config.userContentController addScriptMessageHandler:self name:@"menu"];
+    _content = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 280, 400) configuration:config];
+    [_content setValue:@NO forKey:@"drawsBackground"];
+    _content.navigationDelegate = self;
+    NSViewController *controller = [NSViewController new];
+    controller.view = _content;
+    _popover = [NSPopover new];
+    _popover.behavior = NSPopoverBehaviorTransient;
+    _popover.contentViewController = controller;
+    _popover.contentSize = _content.frame.size;
+    _popover.delegate = self;
+    return self;
+}
+
+- (void)finish:(id)action {
+    if (!self.session) return;
+    NSDictionary *result = @{@"session":@(self.session), @"action":action};
+
+    NSData *json = [NSJSONSerialization dataWithJSONObject:result options:0 error:nil];
+    NSString *event = [NSString stringWithFormat:
+        @"window.dispatchEvent(new CustomEvent('tabbit-menu-result',{detail:%@}))",
+        [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding]];
+    [self.owner evaluateJavaScript:event completionHandler:nil];
+    if ([action isKindOfClass:NSDictionary.class] && [action[@"keepOpen"] boolValue]) return;
+    self.profileSize = NSZeroSize;
+    self.session = 0;
+    self.payload = nil;
+    if (self.ready) [self.content evaluateJavaScript:@"window.clearMenu()" completionHandler:nil];
+    if (self.popover.shown) [self.popover close];
+}
+
+- (void)popoverDidClose:(NSNotification *)notification {
+    if (!self.popover.shown) [self finish:@"close"];
+}
+
+- (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
+    if (!self.popover.shown || !message.frameInfo.mainFrame) return;
+    // The bell lives in a 320pt popover. Resize that same native surface
+    // so the 570pt notification panel can never be clipped by its parent.
+    if (self.profile && [message.body isEqual:@"notifications"]) {
+        if (self.profileSize.width) return;
+        self.profileSize = self.popover.contentSize;
+        BOOL dark = [self.popover.appearance.name isEqualToString:NSAppearanceNameDarkAqua];
+        NSString *script = [NSString stringWithFormat:@"window.renderMenu({kind:'notifications'},%@)", dark ? @"true" : @"false"];
+        [self.content evaluateJavaScript:script completionHandler:nil];
+        self.popover.contentSize = NSMakeSize(570,460);
+        return;
+    }
+    if (self.profileSize.width && [message.body isEqual:@"escape"]) {
+        self.popover.contentSize = self.profileSize;
+        self.profileSize = NSZeroSize;
+        [self.content evaluateJavaScript:[self.payload stringByAppendingString:@"; document.querySelector('.profile-menu-bell')?.focus();void 0"] completionHandler:nil];
+        return;
+    }
+    if ([message.body isKindOfClass:NSDictionary.class] && [message.body[@"selection"] isKindOfClass:NSDictionary.class]) {
+        [self finish:message.body];
+        return;
+    }
+    NSArray *actions = @[@"custom", @"official", @"close", @"escape", @"horizontal", @"vertical",
+                         @"overview", @"expand", @"collapse", @"create", @"edit", @"delete"];
+    if ([actions containsObject:message.body] || [message.body isKindOfClass:NSNumber.class])
+        [self finish:message.body];
+}
+
+- (void)present {
+    unsigned int session = self.session;
+    if (!session || !self.ready) return;
+    [self.content evaluateJavaScript:self.payload completionHandler:^(id height, NSError *error) {
+        if (self.session != session) return;
+        NSWindow *window = self.owner.window;
+        if (error || !window.visible || ![height isKindOfClass:NSNumber.class] || [height doubleValue] <= 0) {
+            [self finish:@"fallback"];
+            return;
+        }
+        NSRect screen = (window.screen ?: NSScreen.mainScreen).visibleFrame;
+        NSRect rect = [window convertRectToScreen:[self.owner convertRect:self.anchor toView:nil]];
+        CGFloat room = MAX(NSMinY(rect)-NSMinY(screen), NSMaxY(screen)-NSMaxY(rect)) - 36;
+        self.popover.contentSize = NSMakeSize(self.content.frame.size.width, MIN([height doubleValue], MAX(120,room)));
+        [self.content setFrameSize:self.popover.contentSize];
+        TBWhenPainted(self.content, ^{
+            if (self.session != session) return;
+            if (self.owner.window != window || !window.visible) {
+                [self finish:@"fallback"];
+                return;
+            }
+            [self.popover showRelativeToRect:self.anchor ofView:self.owner preferredEdge:self.owner.flipped ? NSMaxYEdge : NSMinYEdge];
+            if (!self.popover.shown) [self finish:@"fallback"];
+        });
+    }];
+}
+
+- (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
+    self.ready = YES;
+    if (self.session) [self present];
+    else TBWhenPainted(webView, nil);
+}
+
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {
+    self.ready = NO;
+    self.document = nil;
+    [self finish:@"fallback"];
+}
+
+- (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    if (error.code != NSURLErrorCancelled) [self webViewWebContentProcessDidTerminate:webView];
+}
+@end
+
+void tabbit_menu_panel(void *pointer, const char *html, const char *data, unsigned int session,
+                       double x, double y, double width, double height, bool dark) {
+    static TBMenuPanel *panel;
+    WKWebView *owner = (__bridge WKWebView *)pointer;
+    if (!data) {
+        if (panel.owner == owner && panel.session == session) [panel finish:@"close"];
+        return;
+    }
+    if (!panel) panel = [TBMenuPanel new];
+    if (!session && html) {
+        if (!panel.session) {
+            panel.ready = NO;
+            panel.document = [NSString stringWithUTF8String:html];
+            [panel.content loadHTMLString:panel.document baseURL:nil];
+        }
+        return;
+    }
+    [panel finish:@"close"];
+    panel.owner = owner;
+    panel.session = session;
+    NSString *json = [NSString stringWithUTF8String:data];
+    NSDictionary *params = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+    NSDictionary *widths = @{@"notifications":@570, @"history":@230, @"model":@280, @"approval":@336, @"choice":@230, @"tabs":@280, @"space":@230, @"profile":@320, @"more":@260, @"ideas":@280};
+    NSNumber *size = [params isKindOfClass:NSDictionary.class] ? widths[params[@"kind"]] : nil;
+    if (!size || !owner.window.visible || (!html && !panel.document)) { [panel finish:@"fallback"]; return; }
+    panel.profile = [params[@"kind"] isEqual:@"profile"];
+    panel.popover.appearance = [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+    NSRect bounds = owner.bounds;
+    panel.anchor = NSMakeRect(x * bounds.size.width, (owner.flipped ? y : 1-y-height) * bounds.size.height,
+                              width * bounds.size.width, height * bounds.size.height);
+    panel.popover.contentSize = NSMakeSize(size.doubleValue, 1000);
+    [panel.content setFrameSize:panel.popover.contentSize];
+    panel.payload = [NSString stringWithFormat:@"window.renderMenu(%@,%@)", json, dark ? @"true" : @"false"];
+    if (html) {
+        panel.ready = NO;
+        panel.document = [NSString stringWithUTF8String:html];
+        [panel.content loadHTMLString:panel.document baseURL:nil];
+    } else {
+        [panel present];
+    }
+}
+
+// AppKit tracks the pointer, keyboard and submenus. Only return a row ID to
+// the originating WebView once tracking has ended.
+@interface TBContextMenu : NSObject
+@property(nonatomic) NSInteger selected;
+@end
+
+@implementation TBContextMenu
+- (void)choose:(NSMenuItem *)sender { self.selected = sender.tag; }
+- (NSMenu *)build:(NSArray *)rows {
+    NSMenu *menu = [NSMenu new];
+    menu.autoenablesItems = NO;
+    for (NSDictionary *row in rows) {
+        if ([row[@"separator"] boolValue]) {
+            [menu addItem:NSMenuItem.separatorItem];
+            continue;
+        }
+        NSString *title = row[@"label"];
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(choose:) keyEquivalent:row[@"key"] ?: @""];
+        item.target = self;
+        item.tag = [row[@"id"] integerValue];
+        item.enabled = ![row[@"disabled"] boolValue];
+        item.state = [row[@"checked"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
+        item.toolTip = row[@"hint"];
+        if ([row[@"image"] isKindOfClass:NSString.class]) {
+            NSData *png = [[NSData alloc] initWithBase64EncodedString:row[@"image"] options:0];
+            NSImage *icon = [[NSImage alloc] initWithData:png];
+            icon.size = NSMakeSize(16, 16);
+            icon.template = YES;
+            item.image = icon;
+        }
+        if (!item.image && row[@"symbol"]) item.image = [NSImage imageWithSystemSymbolName:row[@"symbol"] accessibilityDescription:nil];
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 270000
+        if (@available(macOS 27.0, *)) item.preferredImageVisibility = NSMenuItemImageVisibilityVisible;
+#endif
+        if (row[@"children"]) item.submenu = [self build:row[@"children"]];
+        if ([row[@"danger"] boolValue]) item.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{NSForegroundColorAttributeName:NSColor.systemRedColor}];
+        [menu addItem:item];
+    }
+    return menu;
+}
+@end
+
+int32_t tabbit_context_menu(void *pointer, const char *json, double x, double y, bool dark) {
+    WKWebView *view = (__bridge WKWebView *)pointer;
+    NSArray *rows = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:json length:strlen(json)] options:0 error:nil];
+    if (!view.window.visible || ![rows isKindOfClass:NSArray.class]) return -2;
+    TBContextMenu *target = [TBContextMenu new];
+    target.selected = -1;
+    NSMenu *menu = [target build:rows];
+    menu.appearance = [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+    NSPoint point = NSMakePoint(x * view.bounds.size.width, (view.flipped ? y : 1-y) * view.bounds.size.height);
+    [menu popUpMenuPositioningItem:nil atLocation:point inView:view];
+    return (int32_t)target.selected;
+}

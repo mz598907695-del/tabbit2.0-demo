@@ -36,6 +36,7 @@ const wallpaper = (id, name, category, file, mimeType = file.endsWith('.webp') ?
 
 // Stable IDs and asset locations keep saved spaces valid across gallery categories.
 const bundledWallpapers = [
+  wallpaper("wallpaper-89022284-83ea-4ed2-8c70-e9680652932b", "页问 2.0", "品牌意象", "wallpaper-89022284-83ea-4ed2-8c70-e9680652932b.mp4", "video/mp4", "853053a6856f"),
   wallpaper("wallpaper-f1214a36-d1e4-464c-b76e-2e911b7850f5", "碧海潮汐", "自然风景", "wallpaper-f1214a36-d1e4-464c-b76e-2e911b7850f5.mp4", "video/mp4", "b8de6c47b6d3"),
   wallpaper("wallpaper-ebfd6d00-b4a3-4683-8904-0455ed34f23d", "流光少女", "人物肖像", "wallpaper-ebfd6d00-b4a3-4683-8904-0455ed34f23d.mp4", "video/mp4", "d4a0e0b43b40"),
   wallpaper("wallpaper-d7c1327b-5768-4120-baec-5bbe58778a61", "流光少年", "人物肖像", "wallpaper-d7c1327b-5768-4120-baec-5bbe58778a61.mp4", "video/mp4", "dd94b7c0b1e3"),
@@ -82,7 +83,7 @@ const bundledWallpapers = [
 
 // Official gallery order follows the curated selection; remaining bundled themes
 // stay available in Community without changing their IDs or media paths.
-const officialNames = ['花影微光', '晨光草甸', '珠光新视', '微笑新纪', '流金沙丘', '云上雪峰', '花海来信', '碧海潮汐', '玄黑流光', '深蓝丝流'];
+const officialNames = ['页问 2.0', '花影微光', '晨光草甸', '珠光新视', '微笑新纪', '流金沙丘', '云上雪峰', '花海来信', '碧海潮汐', '玄黑流光', '深蓝丝流'];
 export const officialWallpapers = officialNames.map(name => bundledWallpapers.find(item => item.name === name));
 export const communityWallpapers = bundledWallpapers.filter(item => !officialNames.includes(item.name));
 const communityWallpaperIds = new Set(communityWallpapers.map(item => item.id));

@@ -17,7 +17,9 @@ export function useWallpaperSelectionTransition(scene, spaceId, gestureTransitio
       id:`selection-base-${scene.appearance}`, url:'', color:scene.baseColor,
       appearance:scene.appearance, blurred:false,
     } : from;
-    setSelection({ scene, spaceId, transition:!gestureTransition && mediaChanged
+    // Only a manual change within the same space should retain the previous scene.
+    const sameSpace = selection.spaceId === spaceId;
+    setSelection({ scene, spaceId, transition:sameSpace && !gestureTransition && mediaChanged
       && (from.url || scene.url) ? { kind:'selection', from:outgoing, to:scene } : null });
   }
 

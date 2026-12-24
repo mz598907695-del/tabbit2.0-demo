@@ -5,6 +5,18 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rerun-if-changed=src/audio_capture.m");
         println!("cargo:rerun-if-changed=src/audio_capture.h");
+        println!("cargo:rerun-if-changed=src/web_first_frame.h");
+        println!("cargo:rerun-if-changed=src/menu_popover.m");
+        println!("cargo:rerun-if-changed=src/space_dialog.m");
+        println!("cargo:rerun-if-changed=src/overview_toolbar.m");
+        cc::Build::new()
+            .file("src/menu_popover.m")
+            .file("src/space_dialog.m")
+            .file("src/overview_toolbar.m")
+            .flag("-fobjc-arc")
+            .compile("tabbit_native_controls");
+        println!("cargo:rustc-link-lib=framework=WebKit");
+        println!("cargo:rustc-link-lib=framework=QuartzCore");
         let mut audio = cc::Build::new();
         audio
             .file("src/audio_capture.m")

@@ -1,7 +1,7 @@
+import { ChoicePopover } from '../../browser/BrowserMenus';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Lightbulb, ListFilter, OutputSort, OutputGridView, OutputListView, Plus, Search } from '../icons';
 import { UserRound } from 'lucide-react';
-import DropdownPanel from '../../DropdownPanel';
 import OfficialSkills from './OfficialSkills';
 import { SKILL_CATEGORIES, SKILL_TYPES, skillSections } from './workspace-skills';
 import { getSkillCardIllustration } from './workspace-skill-icons';
@@ -194,16 +194,15 @@ export default function WorkspaceSkills({ active = true, items, ui, setUI, onCre
           <input ref={searchRef} aria-label={`搜索${resourceLabel}内容`} placeholder="搜索名称、简介或作者…" value={ui.query} onChange={event=>setUI({query:event.target.value})}/>
         </div> : <button ref={searchButton} className="aiwp-icon-button aiws-search-button" aria-label={`搜索${resourceLabel}`} aria-expanded={false} aria-pressed={Boolean(ui.query)} onClick={toggleSearch}><Search size={16}/></button>}
           {!isConnector && <div className="aiws-filter" ref={filterRef}><button ref={filterButton} className="aiwp-icon-button" aria-label="筛选妙招类型" title="筛选妙招类型" aria-haspopup="true" aria-expanded={filterOpen} aria-pressed={ui.kind!=='all'} onClick={() => { setFilterOpen(!filterOpen); setSortOpen(false); }}><ListFilter size={16}/></button>
-            {filterOpen && <DropdownPanel className="aiws-filter-popover" label="类型筛选" onClose={() => {setFilterOpen(false);filterButton.current?.focus();}}><h2 className="dropdown-heading">类型</h2>{SKILL_TYPES.map(([value,label]) => <button key={value} aria-pressed={ui.kind===value} onClick={() => {setUI({kind:value});setFilterOpen(false);filterButton.current?.focus();}}><span>{label}</span><span className="dropdown-item-trailing" aria-hidden="true">{ui.kind===value && <Check size={16}/>}</span></button>)}</DropdownPanel>}
+            {filterOpen && <ChoicePopover anchor={filterButton.current} label="类型筛选" heading="类型" className="aiws-filter-popover"
+              options={SKILL_TYPES} value={ui.kind} onChange={kind => setUI({kind})}
+              onClose={() => { setFilterOpen(false); filterButton.current?.focus(); }}/>}
           </div>}
-          <div className="aiwp-sort-control" ref={sortRef} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSortOpen(false); }} onKeyDown={event => { if (event.key === 'Escape' && sortOpen) { event.stopPropagation(); setSortOpen(false); sortButton.current?.focus(); } }}>
+          <div className="aiwp-sort-control" ref={sortRef} onBlur={event => { if ((event.relatedTarget || event.currentTarget.querySelector('.dropdown-panel')) && !event.currentTarget.contains(event.relatedTarget)) setSortOpen(false); }} onKeyDown={event => { if (event.key === 'Escape' && sortOpen) { event.stopPropagation(); setSortOpen(false); sortButton.current?.focus(); } }}>
             <button ref={sortButton} type="button" className="aiwp-icon-button" aria-label={`妙招排序方式`} title={`排序：${sort === 'hot' ? '最热' : '最新'}`} aria-haspopup="menu" aria-expanded={sortOpen} aria-pressed={sort !== 'latest'} onClick={() => { setSortOpen(!sortOpen); setFilterOpen(false); }}><OutputSort size={16}/></button>
-            {sortOpen && <div className="aiwp-sort-menu dropdown-panel" role="menu" aria-label="妙招排序" onKeyDown={event => {
-              const buttons = [...event.currentTarget.querySelectorAll('button')];
-              const index = buttons.indexOf(document.activeElement);
-              const next = event.key === 'ArrowDown' ? (index + 1) % buttons.length : event.key === 'ArrowUp' ? (index - 1 + buttons.length) % buttons.length : event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : undefined;
-              if (next !== undefined) { event.preventDefault(); buttons[next].focus(); }
-            }}><h2 className="dropdown-heading">排序</h2>{[['latest','最新'],['hot','最热']].map(([value,label]) => <button type="button" key={value} role="menuitemradio" aria-checked={sort === value} onClick={() => { setUI({skillSort:value}); setSortOpen(false); sortButton.current?.focus(); }}><span>{label}</span><span className="dropdown-item-trailing">{sort === value && <Check size={16}/>}</span></button>)}</div>}
+            {sortOpen && <ChoicePopover anchor={sortButton.current} label="妙招排序" heading="排序"
+              options={[['latest','最新'],['hot','最热']]} value={sort} onChange={skillSort => setUI({skillSort})}
+              onClose={() => { setSortOpen(false); sortButton.current?.focus(); }}/>}
           </div>
           {!isConnector && <><span className="aiws-toolbar-divider" aria-hidden="true"/>
           <div className="aiws-layout-switch" role="group" aria-label="妙招布局">

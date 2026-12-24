@@ -1,8 +1,9 @@
+import { widgetIcon, useNativeContextMenu } from './useNativeContextMenu';
 import { getHomeRoot } from "./home-host";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRight, Controls, ListChecks, Palette, Plus } from "./icons";
-import PageMenuPreferences, { pagePreferenceLabel } from './PageMenuPreferences';
+import { ChevronRight, LayoutGrid, ArrowLeftRight, Controls, ListChecks, Palette, Plus } from "./icons";
+import PageMenuPreferences, { pagePreferenceLabel, choices } from './PageMenuPreferences';
 import ContextSubmenu from './ContextSubmenu';
 import './context-menu.css';
 
@@ -55,8 +56,29 @@ export default function PageContextMenu({ ref, enabled, canEdit, canAddPage = tr
     return () => onOpenChange?.(false);
   }, [Boolean(menu), onOpenChange]);
 
+  const native = useNativeContextMenu(menu, () => [
+    {label:'添加', icon:Plus, symbol:'plus', children:[
+      {label:'添加看板', icon:Plus, symbol:'plus', disabled:!canAddPage || !onAddPage, action:onAddPage},
+      {label:'添加组件', icon:widgetIcon, symbol:'square.grid.2x2', action:onAdd},
+    ]},
+    {label:'批量编辑', icon:ListChecks, symbol:'checklist', disabled:!canEdit, action:onEdit},
+    {separator:true},
+    ...(preferences ? [
+      {label:'显示快捷方式', icon:LayoutGrid, symbol:'square.grid.2x2', checked:Boolean(preferences.shortcuts),
+        action:() => onPreferenceChange('shortcuts', !preferences.shortcuts)},
+      ...Object.entries(choices).map(([key,{label,options}]) => ({
+        label, icon:ArrowLeftRight, symbol:'arrow.left.and.right', children:options.map(([value,text]) => ({
+          label:text, checked:preferences[key] === value, action:() => onPreferenceChange(key,value),
+        })),
+      })),
+      {separator:true},
+    ] : []),
+    {label:'看板设置', icon:Controls, symbol:'slider.horizontal.3', action:onPageSettings},
+    {label:'主题设置', icon:Palette, symbol:'paintpalette', action:onThemeSettings},
+  ], close);
+
   useLayoutEffect(() => {
-    if (!menu) return;
+    if (!menu || native) return;
     const node = menuRef.current;
     node.showPopover?.();
     const bounds = node.getBoundingClientRect();
@@ -77,9 +99,9 @@ export default function PageContextMenu({ ref, enabled, canEdit, canAddPage = tr
       window.removeEventListener('blur', dismiss);
       if (node.matches(':popover-open')) node.hidePopover();
     };
-  }, [Boolean(menu), menu?.x, menu?.y, menu?.host, menu?.keyboard]);
+  }, [native, Boolean(menu), menu?.x, menu?.y, menu?.host, menu?.keyboard]);
 
-  if (!menu) return null;
+  if (!menu || native) return null;
   const act = action => { close(); action?.(); };
   const changeView = (view, keyboardSubmenu = false) => setMenu(current => !current || (current.view === view && current.keyboardSubmenu === keyboardSubmenu) ? current : { ...current, view, keyboardSubmenu });
   const closeSubmenu = (restoreFocus = false) => {

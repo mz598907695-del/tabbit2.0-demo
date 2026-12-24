@@ -1,0 +1,100 @@
+/* Wallpaper and neutral spaces use the monochrome indicator. */
+:root {
+  --agent-cycle:1.8s cubic-bezier(.42,.16,.58,.84) infinite;
+  --agent-ink:rgba(20,20,22,.92);
+}
+html[data-mode="dark"] {
+  --agent-ink:rgba(255,255,255,.96);
+}
+/* Shift the current accent away from the window tint at full saturation. */
+html[data-window-fill-mode="gradient"][data-default-tab-icon="false"] {
+  --agent-ink:color-mix(in srgb, var(--tab-theme-color) 50%, black);
+}
+html[data-window-fill-mode="gradient"][data-default-tab-icon="false"][data-mode="dark"] {
+  --agent-ink:color-mix(in srgb, var(--tab-theme-color) 38%, white);
+}
+.space-switcher [data-agent-running] > i {
+  position:relative;
+}
+.space-switcher [data-agent-running]:where(:not([aria-current="page"])) > i {
+  animation:agent-dot-appear 320ms cubic-bezier(.2,.85,.3,1.5);
+}
+/* 任务标签动画对比 · 方案 2. Overview thumbnails carry their own mode. */
+:root, [data-mode="light"] {
+  --trail-start:#00ff7b;
+  --trail-mid:#0084ff;
+  --trail-end:#0affc2;
+}
+[data-mode="dark"] {
+  --trail-start:#1a34ff;
+  --trail-mid:#47f3ff;
+  --trail-end:#2ef1ff;
+}
+@property --space-light-angle { syntax:"<angle>"; inherits:true; initial-value:110deg; }
+.space-task-light {
+  position:relative;
+  isolation:isolate;
+  animation:agent-space-light 2.8s linear infinite;
+}
+/* Both layers share the same moving highlight, behind the icon. */
+.space-task-light::before,
+.space-task-light::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  border-radius:inherit;
+  background:conic-gradient(from var(--space-light-angle),
+    transparent,
+    color-mix(in srgb,var(--trail-start) 22%,transparent) 18deg,
+    color-mix(in srgb,color-mix(in srgb,var(--trail-start),var(--trail-mid)) 56%,transparent) 45deg,
+    var(--trail-mid) 90deg,
+    color-mix(in srgb,color-mix(in srgb,var(--trail-mid),var(--trail-end)) 56%,transparent) 135deg,
+    color-mix(in srgb,var(--trail-end) 22%,transparent) 162deg,
+    transparent 180deg);
+}
+.space-task-light::before {
+  padding:1px;
+  mask:linear-gradient(black 0 0) content-box,linear-gradient(black 0 0);
+  mask-composite:exclude;
+}
+/* Fade the light inward along all four edges, leaving the center clear. */
+.space-task-light::after {
+  --edge-fade:black,rgba(0,0,0,.38) 3px,transparent 8px;
+  mask:linear-gradient(to top,var(--edge-fade)),linear-gradient(to bottom,var(--edge-fade)),
+       linear-gradient(to left,var(--edge-fade)),linear-gradient(to right,var(--edge-fade));
+  opacity:.34;
+}
+@keyframes agent-space-light { to { --space-light-angle:470deg; } }
+/* The trail lengthens through the fast part of each orbit. */
+@property --agent-tail {
+  syntax:"<number>";
+  inherits:true;
+  initial-value:130;
+}
+.space-switcher [data-agent-running]:where(:not([aria-current="page"])) :is(i,.space-indicator-image)::after {
+  content:"";
+  position:absolute;
+  inset:-5px;
+  pointer-events:none;
+  border-radius:50%;
+  background:conic-gradient(transparent calc(1turn - var(--agent-tail) * 1deg),var(--agent-ink) 1turn);
+  mask:radial-gradient(closest-side,transparent calc(100% - 2.45px),black calc(100% - 2px),black calc(100% - 1px),transparent calc(100% - .55px));
+  animation:agent-orbit var(--agent-cycle),agent-trail 1.8s ease-in-out infinite;
+}
+.space-switcher [data-agent-running] .space-indicator-image::after { inset:0; }
+@keyframes agent-orbit {
+  from { transform:rotate(-45deg); }
+  to { transform:rotate(315deg); }
+}
+@keyframes agent-trail {
+  0%,100% { --agent-tail:65; }
+  55% { --agent-tail:245; }
+}
+@keyframes agent-dot-appear { from { scale:0; } to { scale:1; } }
+@media(prefers-reduced-motion:reduce) {
+  .space-task-light,
+  .space-switcher [data-agent-running] > i,
+  .space-switcher [data-agent-running] :is(i,.space-indicator-image)::after { animation:none; }
+}

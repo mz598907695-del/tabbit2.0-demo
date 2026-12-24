@@ -107,7 +107,7 @@ export function useSpaceWallpaperTransition(theme, wallpaper, wallpapers, appear
     return () => { cancelled = true; };
   }, [theme, wallpaper?.url, spaceId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     window.dispatchEvent(new CustomEvent(WINDOW_WALLPAPER_EVENT, {
       detail:{ wallpaper:wallpaper ? { ...wallpaper, blurred } : null, transition:backgroundTransition },
     }));

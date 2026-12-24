@@ -1,10 +1,20 @@
 import { siteIconFor, tabIconFor, tabSites } from '../favicons';
 import newTabIcon from '../assets/new-tab.svg';
 import organizeTabsIcon from '../assets/organize-tabs.svg';
-import { BOOKMARKS_TAB_ID } from './tabs-data';
+import { AGENT_TAB_ID, isAgentTab, BOOKMARKS_TAB_ID } from './tabs-data';
 
 export function IconFont({ name, className = "" }: { name: string; className?: string }) {
   return <span className={`iconfont icon-${name} ${className}`} aria-hidden="true" />;
+}
+
+export function SpaceOverviewIcon({ size }: { size: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
+    <path fillRule="evenodd" d="
+      M2 6.5a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0Z M4 6.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0Z
+      M13 6.5a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0Z M15 6.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0Z
+      M2 17.5a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0Z M4 17.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0Z
+      M13 17.5a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0Z M15 17.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0Z"/>
+  </svg>;
 }
 
 export function OrganizeTabsMark({ className = "" }: { className?: string }) {
@@ -18,8 +28,9 @@ export function TokenIcon({ src, className = "" }: { src: string; className?: st
 
 export function TabFavicon({ id, className = "tab-icon" }: { id: string; className?: string }) {
   if (id === BOOKMARKS_TAB_ID) return <span className={`${className} solid-star-icon bookmark-tab-icon`} aria-hidden="true"/>;
-  const src = tabIconFor(id);
-  const site = tabSites[id];
+  const iconId = isAgentTab(id) ? AGENT_TAB_ID : id;
+  const src = tabIconFor(iconId);
+  const site = tabSites[iconId];
   return src === newTabIcon
     ? <span className={`${className} new-tab-page-icon`} aria-hidden="true" />
     : <img className={className} data-site={site} src={src} alt="" draggable={false} />;

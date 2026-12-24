@@ -1,3 +1,4 @@
+import { isAgentTab } from "./browser/tabs-data";
 import { tabSites } from "./favicons";
 
 const siteAddresses: Record<string, string> = {
@@ -13,6 +14,7 @@ const siteAddresses: Record<string, string> = {
 };
 
 export function tabAddressFor(id: string) {
+  if (isAgentTab(id)) return siteAddresses.notion;
   if (id.startsWith("group:")) return `tabbit://group/${encodeURIComponent(id.slice(6))}`;
   if (id === "games:wishlist") return "https://store.steampowered.com/wishlist/";
   return siteAddresses[tabSites[id]] ?? "";

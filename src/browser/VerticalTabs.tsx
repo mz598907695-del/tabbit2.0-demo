@@ -1,3 +1,5 @@
+import TaskTabMotion from './TaskTabMotion';
+import { isAgentTab } from './tabs-data';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { IconFont, TabFavicon } from './BrowserIcons';
 import { INTERNAL_TAB_EVENT, SPACE_TABS, spaceTabLayouts, initialSpaceTabs, internalTabTitle, isTabGroup, type DemoGroup } from './tabs-data';
@@ -21,7 +23,7 @@ export const VerticalTabPreview = memo(function VerticalTabPreview({ spaceId, ac
   const seed = SPACE_TABS[spaceId];
   const layout = spaceTabLayouts.get(spaceId) ?? { tabs:initialSpaceTabs(spaceId), groups:seed.groups };
   const titles = Object.fromEntries([...seed.loose, ...Object.values(layout.groups).flatMap(group => group.tabs)].map(tab => [tab.id, tab.title]));
-  const row = (id:string) => <div key={id} className={`vertical-tab ${activeTab === id ? "active" : ""}`}><span className="tab-content"><TabFavicon id={id}/><span className="tab-title">{internalTabTitle(id) ?? titles[id] ?? "New Tab"}</span></span></div>;
+  const row = (id:string) => <div key={id} className={`vertical-tab ${activeTab === id ? "active" : ""}`}>{isAgentTab(id) && <TaskTabMotion/>}<span className="tab-content"><TabFavicon id={id}/><span className="tab-title">{internalTabTitle(id) ?? titles[id] ?? "New Tab"}</span></span></div>;
   return <div className="vertical-tabs-region"><div className="vertical-tab-viewport"><div className="vertical-preview-list group-list">{layout.tabs.map(id => {
     if (!isTabGroup(id)) return row(id);
     const group = layout.groups[id];
@@ -175,7 +177,7 @@ export const VerticalSidebar = memo(function VerticalSidebar({ activeTab, onTab,
   }, [active, activeTab, tabs, tabGroups, spaceId]);
   const matches = (id:string) => titleFor(id).toLowerCase().includes(query.trim().toLowerCase());
   const row = (id:string) => <div key={id} className={`vertical-tab ${activeTab === id ? "active" : ""}`} role="tab" aria-selected={activeTab === id} tabIndex={0} onClick={() => selectTab(id)} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); selectTab(id); } }}>
-    <span className="tab-content"><TabFavicon id={id}/><span className="tab-title">{titleFor(id)}</span></span>
+    {isAgentTab(id) && <TaskTabMotion/>}<span className="tab-content"><TabFavicon id={id}/><span className="tab-title">{titleFor(id)}</span></span>
     <button className="tab-close" aria-label={`关闭 ${titleFor(id)}`} onClick={event => { event.stopPropagation(); closeTab(id); }}><IconFont name="cha-x"/></button>
   </div>;
   return <aside className="vertical-sidebar" data-tauri-drag-region inert={collapsed} aria-hidden={collapsed || undefined}>

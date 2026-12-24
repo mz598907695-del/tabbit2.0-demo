@@ -1,6 +1,6 @@
 import { ArrowLeftRight, Check, ChevronRight, LayoutGrid } from "./icons";
 
-const choices = {
+export const choices = {
   pageWidth: { label: '看板宽度', Icon: ArrowLeftRight, options: [['standard', '标宽'], ['wide', '超宽']] },
 };
 

@@ -1,12 +1,10 @@
+import { ToolbarMenu } from './BrowserMenus';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { tabAddressFor } from '../tabAddresses';
 import profileAvatar from '../assets/profile-avatar.webp';
 import { SpaceContext } from './SpaceContext';
 import { IconFont, SiteFavicon } from './BrowserIcons';
-import BrowserIdeasMenu from './BrowserIdeasMenu';
-import BrowserMoreMenu from './BrowserMoreMenu';
-import ProfileMenu from './ProfileMenu';
 import BrowserExtensions from './BrowserExtensions';
 
 const bookmarks: { label: string; folder?: boolean; site?: string }[] = [
@@ -25,6 +23,7 @@ export default function WindowToolbar({ isNewTab, tabId, leading, showBookmarks 
   const [profileOpen, setProfileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [ideasOpen, setIdeasOpen] = useState(false);
+  const closeIdeas = useCallback(() => setIdeasOpen(false), []);
 
   const addressDrag = useRef<{x:number; y:number} | null>(null);
   const addressWasDragged = useRef(false);
@@ -50,7 +49,9 @@ export default function WindowToolbar({ isNewTab, tabId, leading, showBookmarks 
     <div className="address-row" data-tauri-drag-region>
       {leading}
       <div className="nav-actions address-actions-left" data-tauri-drag-region>
-        <button aria-label="后退" disabled><IconFont name="nav-back"/></button><button aria-label="前进" disabled><IconFont name="nav-forward"/></button><button aria-label="刷新" disabled={isNewTab}><IconFont name="nav-refresh"/></button>
+        <button aria-label="后退" disabled><span className="navigation-arrow is-back" aria-hidden="true"/></button>
+        <button aria-label="前进" disabled><span className="navigation-arrow" aria-hidden="true"/></button>
+        <button aria-label="刷新" disabled={isNewTab}><IconFont name="nav-refresh"/></button>
       </div>
       <div className="address-field" onPointerDown={event => {
         addressWasDragged.current = false;
@@ -77,9 +78,9 @@ export default function WindowToolbar({ isNewTab, tabId, leading, showBookmarks 
         <button ref={ideasButtonRef} className="toolbar-icon-button" aria-label="妙招" aria-haspopup="dialog" aria-expanded={ideasOpen} onClick={() => { setProfileOpen(false); setMoreOpen(false); setIdeasOpen(open => !open); }}><IconFont name="dengpao_xiangfa"/></button>
         <button className="chat-button"><span className="chat-button-icon" aria-hidden="true"/><span>Chat</span></button>
       </div>
-      {profileOpen && profileButtonRef.current && <ProfileMenu anchor={profileButtonRef.current} onClose={() => setProfileOpen(false)}/>}
-      {moreOpen && moreButtonRef.current && <BrowserMoreMenu anchor={moreButtonRef.current} onClose={() => setMoreOpen(false)}/>}
-      {ideasOpen && ideasButtonRef.current && <BrowserIdeasMenu anchor={ideasButtonRef.current} onClose={() => setIdeasOpen(false)}/>}
+      {profileOpen && profileButtonRef.current && <ToolbarMenu kind="profile" anchor={profileButtonRef.current} onClose={() => setProfileOpen(false)}/>}
+      {moreOpen && moreButtonRef.current && <ToolbarMenu kind="more" anchor={moreButtonRef.current} onClose={() => setMoreOpen(false)}/>}
+      {ideasOpen && ideasButtonRef.current && <ToolbarMenu kind="ideas" anchor={ideasButtonRef.current} onClose={closeIdeas}/>}
     </div>
     {showBookmarks && <BookmarksRow/>}
   </>;

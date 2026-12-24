@@ -1,0 +1,30 @@
+/* Only the main page loads this fallback. Embedded native surfaces must stay
+   transparent so AppKit can draw their background and continuous corners. */
+.personalized-home {
+  --overlay-tint:rgba(250,252,255,.75);
+  --overlay-rim:rgba(255,255,255,.65);
+  --overlay-outline:rgba(0,0,0,.13);
+}
+.personalized-home[data-theme="dark"] {
+  --overlay-tint:rgba(32,33,36,.76);
+  --overlay-rim:rgba(255,255,255,.18);
+  --overlay-outline:rgba(0,0,0,.36);
+}
+:root .personalized-home :is(
+  dialog.standard-dialog:not(.board-library-dialog),dialog.aiw-content-dialog,
+  dialog.bkm-dialog,dialog.aiw-dialog,dialog.aiws-connector-dialog,
+  .dropdown-panel,.dropdown-surface,.home-context-menu
+) {
+  background-color:var(--overlay-tint);
+  border-color:transparent;
+  outline:none;
+  -webkit-backdrop-filter:blur(30px) saturate(145%);
+  backdrop-filter:blur(30px) saturate(145%);
+  box-shadow:inset 0 1px 1px var(--overlay-rim),0 0 0 .5px var(--overlay-outline),0 10px 32px rgba(0,0,0,.16);
+}
+:root .personalized-home dialog.aiw-content-dialog .aiw-dialog-heading {
+  background-color:var(--overlay-tint);
+}
+@media (prefers-reduced-transparency:reduce) {
+  :root .personalized-home { --overlay-tint:var(--nine-color-fill-layer-base); }
+}

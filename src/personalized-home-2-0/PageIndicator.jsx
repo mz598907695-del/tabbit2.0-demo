@@ -1,3 +1,4 @@
+import { useNativeContextMenu } from './useNativeContextMenu';
 import { useVisibilityMotion } from './useVisibilityMotion';
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { TextCursorInput, Plus, Controls, Trash2 } from "./icons";
@@ -318,7 +319,7 @@ export function PageIndicator({
   const addButtonRef = useRef(null);
   const manageButtonRef = useRef(null);
   const inputRef = useRef(null);
-  const menuRef = useRef(null);
+
   const actionTriggerRef = useRef(null);
   const tooltipId = useId();
   const menuId = useId();
@@ -547,26 +548,7 @@ export function PageIndicator({
     };
   }, [isFormOpen, pageMenu]);
 
-  useLayoutEffect(() => {
-    if (!pageMenu) return;
-    const menu = menuRef.current;
-    const home = rootRef.current.closest(".home");
-    function reposition() {
-      const root = rootRef.current.getBoundingClientRect();
-      const bounds = actionTriggerRef.current?.getBoundingClientRect();
-      const region = home.getBoundingClientRect();
-      const halfWidth = menu.getBoundingClientRect().width / 2;
-      const center = bounds ? bounds.left + bounds.width / 2 : root.left + pageMenu.x;
-      const left = Math.max(region.left + halfWidth + 8, Math.min(center, region.right - halfWidth - 8));
-      menu.style.left = `${left - root.left}px`;
-    }
-    reposition();
-    menu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
-    const observer = new ResizeObserver(reposition);
-    observer.observe(home);
-    window.addEventListener("resize", reposition);
-    return () => { observer.disconnect(); window.removeEventListener("resize", reposition); };
-  }, [pageMenu]);
+
 
   function openPageMenu(event, targetPage) {
     if (reorder.dragging()) { event.preventDefault(); event.stopPropagation(); return; }
@@ -585,7 +567,9 @@ export function PageIndicator({
     closeAddMenu();
     setAddingPage(false);
     setEditingPageId(null);
-    setPageMenu({ id: targetPage.id, x: center - root.left });
+    const keyboard = event.type === 'keydown' || (!event.clientX && !event.clientY);
+    setPageMenu({ id:targetPage.id, left:center - root.left, keyboard,
+      x:keyboard ? center : event.clientX, y:keyboard ? bounds.bottom : event.clientY });
   }
 
   function restorePageFocus() {
@@ -621,6 +605,18 @@ export function PageIndicator({
     closeForm();
   }
 
+  const pageActions = pageMenu && [
+    onRename && {label:"编辑名称", Icon:TextCursorInput, onClick:() => {
+      const target = pages.find(entry => entry.id === pageMenu.id);
+      if (target) { setName(target.name); setEditingPageId(target.id); }
+      setPageMenu(null);
+    }},
+    onDelete && {label:"删除", Icon:Trash2, danger:true, disabled:pages.length <= 1,
+      onClick:() => { setDeletingPageId(pageMenu.id); setPageMenu(null); }},
+  ].filter(Boolean);
+  const nativePageMenu = useNativeContextMenu(pageMenu, () => pageActions.map(({Icon, onClick, ...row}) => ({
+    ...row, icon:Icon, action:onClick,
+  })), restore => { setPageMenu(null); if (restore) restorePageFocus(); });
   return (
     <div
       className={`page-indicator${addMenuOpen ? " is-add-menu-open" : ""}${isReordering ? " is-reordering" : ""}${onReorder ? " can-reorder" : ""}`}
@@ -748,23 +744,7 @@ export function PageIndicator({
         </div>
       )}
 
-      {pageMenu && (
-        <div ref={menuRef} id={menuId} className="page-indicator-menu home-context-menu" role="menu" aria-label="看板菜单" style={{ left: pageMenu.x }} onKeyDown={(event) => {
-          if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-          event.preventDefault();
-          const buttons = [...event.currentTarget.querySelectorAll("button:not(:disabled)")];
-          const index = buttons.indexOf(document.activeElement);
-          const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (index + (event.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length;
-          buttons[next]?.focus();
-        }}>
-          {onRename && <button type="button" role="menuitem" onClick={() => {
-            const target = pages.find((entry) => entry.id === pageMenu.id);
-            if (target) { setName(target.name); setEditingPageId(target.id); }
-            setPageMenu(null);
-          }}><TextCursorInput size={16} aria-hidden="true" />编辑名称</button>}
-          {onDelete && <button type="button" role="menuitem" className="is-danger" disabled={pages.length <= 1} title={pages.length <= 1 ? "至少保留一个看板" : undefined} onClick={() => { setDeletingPageId(pageMenu.id); setPageMenu(null); }}><Trash2 size={16} aria-hidden="true" />删除</button>}
-        </div>
-      )}
+      {pageMenu && !nativePageMenu && <BoardMenu {...{pageMenu, rootRef, actionTriggerRef, menuId, pageActions}}/>}
 
       {isFormOpen && <NameDialog
         title={addingPage ? '添加看板' : '重命名看板'} value={name}
@@ -784,3 +764,41 @@ export function PageIndicator({
 }
 
 export default PageIndicator;
+
+function BoardMenu({pageMenu, rootRef, actionTriggerRef, menuId, pageActions}) {
+  const menuRef = useRef(null);
+  useLayoutEffect(() => {
+    if (!pageMenu) return;
+    const menu = menuRef.current;
+    const home = rootRef.current.closest(".home");
+    function reposition() {
+      const root = rootRef.current.getBoundingClientRect();
+      const bounds = actionTriggerRef.current?.getBoundingClientRect();
+      const region = home.getBoundingClientRect();
+      const halfWidth = menu.getBoundingClientRect().width / 2;
+      const center = bounds ? bounds.left + bounds.width / 2 : root.left + pageMenu.left;
+      const left = Math.max(region.left + halfWidth + 8, Math.min(center, region.right - halfWidth - 8));
+      menu.style.left = `${left - root.left}px`;
+    }
+    reposition();
+    menu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
+    const observer = new ResizeObserver(reposition);
+    observer.observe(home);
+    window.addEventListener("resize", reposition);
+    return () => { observer.disconnect(); window.removeEventListener("resize", reposition); };
+  }, [pageMenu]);
+  return (
+        <div ref={menuRef} id={menuId} className="page-indicator-menu home-context-menu" role="menu" aria-label="看板菜单" style={{ left: pageMenu.left }} onKeyDown={(event) => {
+          if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const buttons = [...event.currentTarget.querySelectorAll("button:not(:disabled)")];
+          const index = buttons.indexOf(document.activeElement);
+          const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (index + (event.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length;
+          buttons[next]?.focus();
+        }}>
+          {pageActions.map(({label, Icon, danger, disabled, onClick}) => <button key={label} type="button" role="menuitem"
+            className={danger ? "is-danger" : undefined} disabled={disabled} title={disabled ? "至少保留一个看板" : undefined}
+            onClick={onClick}><Icon size={16} aria-hidden="true" />{label}</button>)}
+        </div>
+  );
+}

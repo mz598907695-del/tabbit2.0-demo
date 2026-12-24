@@ -1,4 +1,6 @@
-import { useLayoutEffect, useState } from 'react';
+import { ChoicePopover } from "../browser/BrowserMenus";
+import { SpaceContext } from "../browser/SpaceContext";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BROWSER_LAYOUT_SETTLED_EVENT, isBrowserLayoutChanging } from '../browserLayoutMotion';
 import { PaletteIcon } from './PaletteIcon';
 import { PromotionCarousel } from './PromotionCarousel';
@@ -27,8 +29,47 @@ export function ThemeEntry({ triggerRef, expanded, onClick }) {
   </aside>;
 }
 
-export default function HomeControls({ promotionProps, pageProps, announcement }) {
+const plans = [['1', '方案 1 · 多任务多空间'], ['2', '方案 2 · 多任务单空间']];
+
+function DemoPlanSwitch() {
+  const { plan, switchPlan } = useContext(SpaceContext);
+  const [open, setOpen] = useState(false);
+  const trigger = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = event => {
+      if (!trigger.current?.parentElement.contains(event.target)) setOpen(false);
+    };
+    const escape = event => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      trigger.current?.focus({ preventScroll: true });
+    };
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+  return <div className="demo-plan-switch">
+    <button type="button" ref={trigger} className="demo-plan-button" data-popover-trigger
+      aria-haspopup="menu" aria-expanded={open} title="切换演示方案" onClick={() => setOpen(value => !value)}>
+      方案 {plan}
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+        <path d="m2.5 7.5 3.5-3.5 3.5 3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
+    </button>
+    {open && <ChoicePopover anchor={trigger.current} label="切换演示方案" heading="演示方案"
+      options={plans} value={plan} onClose={() => setOpen(false)} onChange={switchPlan}/>}
+  </div>;
+}
+
+export default function HomeControls({ showPlanSwitch, promotionProps, pageProps, announcement }) {
   return <>
+    {showPlanSwitch && <DemoPlanSwitch/>}
     {promotionProps && <aside className="corner-promotion" aria-label="首页活动">
       <PromotionCarousel {...promotionProps}/>
     </aside>}
