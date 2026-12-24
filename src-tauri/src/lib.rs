@@ -1,3 +1,4 @@
+mod space_windows;
 mod space_dialog;
 use space_dialog::space_dialog;
 pub mod audio_visualizer;
@@ -315,13 +316,51 @@ fn install_trackpad_phases(window: tauri::WebviewWindow) {
     MONITOR.with(|monitor| *monitor.borrow_mut() = token);
 }
 
+#[cfg(target_os = "macos")]
+fn initialize_backplate(window: &tauri::WebviewWindow) {
+    if let Err(error) = apply_vibrancy(
+        window, NSVisualEffectMaterial::Popover,
+        Some(NSVisualEffectState::Active), Some(18.0),
+    ) {
+        eprintln!("failed to apply fixed-active native backplate: {error}");
+    } else if let Ok(pointer) = window.ns_view() {
+        unsafe {
+            let view = &*(pointer as *const objc2_app_kit::NSView);
+            if let Err(error) = configure_backplate(view, [0, 0, 0, 0], false, 1.0, false) {
+                eprintln!("failed to initialize native backplate: {error}");
+            }
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![space_dialog, menu_popover, context_menu, overview_toolbar, update_glass, set_window_appearance, page_switch_haptic, record_swipe_trace, set_app_icon, audio_visualizer::audio_visualizer_start, audio_visualizer::audio_visualizer_sample, audio_visualizer::audio_visualizer_stop, audio_visualizer::audio_visualizer_output])
+        .invoke_handler(tauri::generate_handler![space_windows::open_space_window, space_windows::close_space_windows, space_dialog, menu_popover, context_menu, overview_toolbar, update_glass, set_window_appearance, page_switch_haptic, record_swipe_trace, set_app_icon, audio_visualizer::audio_visualizer_start, audio_visualizer::audio_visualizer_sample, audio_visualizer::audio_visualizer_stop, audio_visualizer::audio_visualizer_output])
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .on_window_event(|window, event| {
+            use tauri::{Manager, WindowEvent};
+            // The primary webview coordinates tasks as long as any space is open.
+            match event {
+                WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
+                    if window.app_handle().webview_windows().keys().any(|label| label.starts_with("space-")) {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                }
+                WindowEvent::Destroyed if window.label().starts_with("space-") => {
+                    let app = window.app_handle();
+                    if !app.webview_windows().keys().any(|label| label.starts_with("space-") && label != window.label()) {
+                        if let Some(main) = app.get_webview_window("main") {
+                            if !main.is_visible().unwrap_or(true) { let _ = main.show(); }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        })
         .setup(|app| {
             use tauri::menu::{Menu, MenuItem, MenuItemKind};
             let menu = Menu::default(app.handle())?;
@@ -353,7 +392,7 @@ pub fn run() {
                     }
                 }
                 if event.id().as_ref() == "close-tab" {
-                    if let Some(window) = app.get_webview_window("main") {
+                    if let Some(window) = app.webview_windows().into_values().find(|w| w.is_focused().unwrap_or(false)) {
                         let _ = window.eval("window.dispatchEvent(new Event('tabbit-close-tab'))");
                     }
                 }
@@ -364,19 +403,7 @@ pub fn run() {
 
                 if let Some(window) = app.get_webview_window("main") {
                     install_trackpad_phases(window.clone());
-                    if let Err(error) = apply_vibrancy(
-                        &window, NSVisualEffectMaterial::Popover,
-                        Some(NSVisualEffectState::Active), Some(18.0),
-                    ) {
-                        eprintln!("failed to apply fixed-active native backplate: {error}");
-                    } else if let Ok(pointer) = window.ns_view() {
-                        unsafe {
-                            let view = &*(pointer as *const objc2_app_kit::NSView);
-                            if let Err(error) = configure_backplate(view, [0, 0, 0, 0], false, 1.0, false) {
-                                eprintln!("failed to initialize native backplate: {error}");
-                            }
-                        }
-                    }
+                    initialize_backplate(&window);
                 }
             }
 

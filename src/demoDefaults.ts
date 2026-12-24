@@ -21,7 +21,19 @@ export function defaultSpaceGlass(spaceId:string) {
 
 export function initializeDemoDefaults(storage:DemoStorage, migrateLegacy = false) {
   try {
+    if (storage.getItem('tabbit-color-window-appearance-v1:plan2-0') === null) {
+      storage.setItem('tabbit-color-window-appearance-v1:plan2-0', 'dark');
+      storage.setItem('tabbit-glass-theme:plan2-0', 'dark');
+    }
     const installed = storage.getItem(marker);
+    // Seed both the first paint and per-space appearance without overriding an explicit system preference.
+    if (!installed && storage.getItem('personalized-home-2-0-preferences') === null) {
+      const mode = storage.getItem('tabbit-color-window-appearance-v1:0')
+        ?? storage.getItem('tabbit-color-window-appearance-v1') ?? storage.getItem('tabbit-window-appearance-v1') ?? 'dark';
+      if (storage.getItem('tabbit-window-appearance-v1') === null) storage.setItem('tabbit-window-appearance-v1', mode);
+      if (storage.getItem('tabbit-color-window-appearance-v1:0') === null) storage.setItem('tabbit-color-window-appearance-v1:0', mode);
+      if (storage.getItem('tabbit-glass-theme:0') === null) storage.setItem('tabbit-glass-theme:0', mode === 'dark' ? 'dark' : 'light');
+    }
     const legacyBlank = migrateLegacy && !installed && Array.from({length:5}, (_,i) => {
       const saved = storage.getItem(`tabbit-glass-space:${i}`);
       if (!saved) return true;

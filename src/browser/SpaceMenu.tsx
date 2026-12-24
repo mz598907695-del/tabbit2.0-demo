@@ -43,7 +43,7 @@ export function SpaceContainer({ selectedSpace, expanded, onClick }: { selectedS
 }
 
 export default function SpaceMenu({ hasGroups, mode, onMode, onClose, setAll, onDelete, onEdit, onCreate, onOverview }: { hasGroups: boolean; mode: Mode; onMode: (mode: Mode) => void; onClose: () => void; setAll: (open: boolean) => void; onDelete: () => void; onEdit: () => void; onCreate: () => void; onOverview: () => void }) {
-  const { selectedSpace, selectSpace, visibleSpaceIds, spaces } = useContext(SpaceContext);
+  const { plan, selectedSpace, selectSpace, visibleSpaceIds, spaces } = useContext(SpaceContext);
   const [tip, setTip] = useState<{ index: number; left: number; top: number } | null>(null);
   const tipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hideTip = () => {
@@ -77,10 +77,10 @@ export default function SpaceMenu({ hasGroups, mode, onMode, onClose, setAll, on
       <button className="space-add" aria-label="添加空间" onClick={onCreate}><IconFont name="jiahao"/></button>
     </div>
     {tip && createPortal(<div id="space-tooltip" role="tooltip" className="space-tooltip" style={{ left: tip.left, top: tip.top }}><span>{spaces[tip.index].name}{spaces[tip.index].agentRunning && ' · 执行中'}</span>{visibleSpaceIds.indexOf(tip.index) < 9 && <span className="space-tooltip-keys"><kbd>⌥</kbd><kbd>{visibleSpaceIds.indexOf(tip.index) + 1}</kbd></span>}</div>, document.body)}
-    <button onClick={onOverview} aria-keyshortcuts="Alt+S" aria-haspopup="dialog">
+    {plan !== "2" && <button onClick={onOverview} aria-keyshortcuts="Alt+S" aria-haspopup="dialog">
       <span className="dropdown-item-content"><SpaceOverviewIcon size={16}/><span>空间总览</span></span>
       <span className="dropdown-shortcut" aria-hidden="true"><kbd>⌥</kbd><kbd>S</kbd></span>
-    </button>
+    </button>}
     <div className="dropdown-divider-container"><div className="dropdown-divider"/></div>
     <button><span className="dropdown-item-content"><OrganizeTabsMark/><span>智能标签整理</span></span></button>
     <button onClick={() => { onMode(mode === "horizontal" ? "vertical" : "horizontal"); onClose(); }}><span className="dropdown-item-content"><TokenIcon src={verticalTabsIcon}/><span>切换为{mode === "horizontal" ? "垂直" : "水平"}标签栏</span></span></button>

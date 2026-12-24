@@ -27,7 +27,7 @@ export function resolvePreferences(saved = {}, systemDark = false) {
       : saved.shortcutFill === 'full' ? 'large' : saved.shortcutFill === 'center' ? 'small' : 'medium',
     defaultBoardWidthVersion: 1,
     pageWidth: saved.defaultBoardWidthVersion === 1 && ['wide', 'full'].includes(saved.pageWidth) ? 'wide' : 'standard',
-    shortcuts: saved.shortcuts !== false,
+    shortcuts: saved.shortcuts === true,
     shortcutLabels: false,
     // Reveal the corner activity card once for existing demo preferences too.
     promotionDefaultVersion: 1,

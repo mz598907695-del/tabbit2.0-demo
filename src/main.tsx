@@ -3,6 +3,7 @@ import { warmSurfaces } from './nativeSurfaces';
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { loadSpaceWindow } from "./browser/spaceWindows";
 import { initializeDemoDefaults } from "./demoDefaults";
 import { applyExistingTokenMode, readWindowAppearance } from "./windowAppearance";
 import { reflectPageActivity } from "./pageActivity";
@@ -12,12 +13,12 @@ import AutoUpdate from './updates/AutoUpdate';
 initializeDemoDefaults(localStorage, !import.meta.env.DEV);
 applyExistingTokenMode(readWindowAppearance());
 reflectPageActivity();
-await prepareOfficialWallpaperMedia();
+const [initialSpace] = await Promise.all([loadSpaceWindow(), prepareOfficialWallpaperMedia()]);
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <App/>
-    <AutoUpdate/>
+    <App initialSpace={initialSpace}/>
+    {!initialSpace && <AutoUpdate/>}
   </React.StrictMode>,
 );
 

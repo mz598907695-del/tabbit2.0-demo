@@ -80,7 +80,7 @@ Object.assign(window, {renderMenu(data:MenuData, dark:boolean) {
   return data.kind === 'ideas' ? 400 : menu.scrollHeight;
 }, clearMenu() { flushSync(()=>root.render(null)); }});
 window.addEventListener('keydown', event=>{
-  if (spaceShortcut(event) === 'overview' && document.querySelector('.space-menu')) {
+  if (spaceShortcut(event) === 'overview' && document.querySelector('.space-menu [aria-keyshortcuts="Alt+S"]')) {
     event.preventDefault();
     if (!event.repeat) send('overview');
     return;

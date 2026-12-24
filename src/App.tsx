@@ -7,14 +7,16 @@ import './App.css';
 import PersonalizedHome from './personalized-home-2-0';
 import GlassControls from './GlassControls';
 import VerticalSidebarResizeHandle from './VerticalSidebarResizeHandle';
+import { childId, closeSpaceWindows, focusSpace, listenForSpaces, requestSpace, shareSpaces, type SpaceSnapshot } from './browser/spaceWindows';
 import SpaceOverview from './browser/SpaceOverview';
 import { spaceShortcut } from './browser/spaceShortcuts';
 import VerticalSpaceSwipe from './VerticalSpaceSwipe';
 import type { SpaceAppearance } from './SpaceIcon';
+import { SpaceContainer } from './browser/SpaceMenu';
 import SpaceDialog from './SpaceDialog';
 import { randomSpaceIcons, spaceIconByName } from './spaceIcons';
 import { spaceColors } from './spaceColors';
-import { saveColorAppearance } from './personalized-home-2-0/themes/space-appearance-values';
+import { readSpaceAppearance, saveColorAppearance } from './personalized-home-2-0/themes/space-appearance-values';
 import WallpaperMedia from './personalized-home-2-0/themes/WallpaperMedia';
 import { WINDOW_WALLPAPER_EVENT, getWallpaperLayers, type WindowWallpaperState } from './windowWallpaper';
 import { SpaceContext, defaultSpaceAppearances } from './browser/SpaceContext';
@@ -24,7 +26,7 @@ import { BrowserSpaceMenu } from './browser/BrowserMenus';
 import HorizontalTabs from './browser/HorizontalTabs';
 import { VerticalSidebar, VerticalTabPreview } from './browser/VerticalTabs';
 import AgentPage, { agentPageCount, agentTitles } from './browser/AgentPage';
-import { appendAgentGroups, agentTabPage, isAgentTab, AGENT_TAB_ID, BOOKMARKS_TAB_ID, SPACE_TABS, spaceTabLayouts, emptySpaceTabs, initialSpaceTab, isNewTabId, isTabGroup } from './browser/tabs-data';
+import { tabStoreFor, agentTabPage, isAgentTab, AGENT_TAB_ID, BOOKMARKS_TAB_ID, emptySpaceTabs, isNewTabId, isTabGroup } from './browser/tabs-data';
 import type { Mode } from './browser/types';
 import WorkspaceBookmarksPage from './personalized-home-2-0/ai-workspace/bookmarks/WorkspaceBookmarksPage';
 
@@ -59,10 +61,26 @@ function BrowserContent({ children, isNewTab }: { children:React.ReactNode; isNe
 
 const planKey = 'tabbit-agent-demo-plan';
 
-function App() {
-  const [plan, setPlan] = useState(() => localStorage.getItem(planKey) === '2' ? '2' : '1');
+// Keep both sessions alive without mounting two browser windows or sharing mutable state.
+function usePlanState<T>(plan:string, create:()=>T) {
+  const multiSpace = useState(create);
+  const groupedTasks = useState(create);
+  return plan === '2' ? groupedTasks : multiSpace;
+}
+
+const storageId = (plan:string, id:number) => plan === '2' ? 'plan2-' + id : String(id);
+
+function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
+  const [remoteIds, setRemoteIds] = useState(initialSpace?.visible);
+  const [plan, setPlan] = useState(() => (initialSpace || localStorage.getItem(planKey) === '2') ? '2' : '1');
+  const { SPACE_TABS, spaceTabLayouts, initialSpaceTab, appendAgentGroups } = tabStoreFor(plan);
   const [overviewOpen, setOverviewOpen] = useState(false);
-  const [selectedSpace, selectSpace] = useState(0);
+  const [selectedSpace, selectSpace] = usePlanState(plan, () => childId ?? 0);
+  const visitSpace = useCallback((id:number) => {
+    if (plan !== '2') return selectSpace(id);
+    if (childId !== null) return requestSpace({type:'select', id});
+    void focusSpace(id, selectedSpace);
+  }, [plan, selectedSpace]);
   const [windowWallpaper, setWindowWallpaper] = useState<WindowWallpaperState>({ wallpaper:null, transition:null });
   useLayoutEffect(() => {
     const syncWallpaper = (event: Event) => {
@@ -72,27 +90,28 @@ function App() {
     window.addEventListener(WINDOW_WALLPAPER_EVENT, syncWallpaper);
     return () => window.removeEventListener(WINDOW_WALLPAPER_EVENT, syncWallpaper);
   }, []);
-  const [spaceAppearances, setSpaceAppearances] = useState<SpaceAppearance[]>(defaultSpaceAppearances);
+  const [spaceAppearances, setSpaceAppearances] = usePlanState<SpaceAppearance[]>(plan, () => initialSpace?.spaces ?? defaultSpaceAppearances.map(space => ({...space})));
   const [createSpaceOpen, setCreateSpaceOpen] = useState(false);
   const cancelCreate = useCallback(() => setCreateSpaceOpen(false), []);
   const addSpaces = useCallback((appearances: SpaceAppearance[], preset: typeof spaceColors[number]) => {
     const firstId = spaceAppearances.length;
-    // The active palette already includes the wallpaper's analyzed light/dark mode.
-    const mode = document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light';
+    // The other plan can still be painted when its replacement first mounts.
+    const mode = readSpaceAppearance(localStorage, storageId(plan, selectedSpace), matchMedia('(prefers-color-scheme: dark)').matches);
     const presetTint = mode === 'dark' ? preset.darkTint : preset.tint;
     appearances.forEach((appearance, offset) => {
       const id = firstId + offset;
+      const key = storageId(plan, id);
       SPACE_TABS[id] = emptySpaceTabs();
       spaceTabLayouts.delete(id);
       if (appearance.agentRunning || appearance.agentHub) {
         if (!appearance.agentHub) SPACE_TABS[id].loose.push({id:AGENT_TAB_ID, title:appearance.agentPage ? agentTitles[appearance.agentPage] : 'Notion'});
-        saveColorAppearance(localStorage, String(id), mode);
-        localStorage.setItem(`tabbit-glass-theme:${id}`, mode);
-        localStorage.setItem(`tabbit-glass-theme-source:${id}`, 'color');
-        localStorage.setItem(`tabbit-glass-theme-appearance:${id}`, mode);
+        saveColorAppearance(localStorage, key, mode);
+        localStorage.setItem(`tabbit-glass-theme:${key}`, mode);
+        localStorage.setItem(`tabbit-glass-theme-source:${key}`, 'color');
+        localStorage.setItem(`tabbit-glass-theme-appearance:${key}`, mode);
       }
-      localStorage.setItem(`tabbit-glass-space:${id}`, JSON.stringify({ color:preset.tintColor, tint:presetTint, clear: false, veil: 0, highlight: 0, edge: 15 }));
-      localStorage.setItem(`tabbit-glass-tint:${id}`, String(presetTint));
+      localStorage.setItem(`tabbit-glass-space:${key}`, JSON.stringify({ color:preset.tintColor, tint:presetTint, clear: false, veil: 0, highlight: 0, edge: 15 }));
+      localStorage.setItem(`tabbit-glass-tint:${key}`, String(presetTint));
     });
     setSpaceAppearances(current => {
       // React can replay the initial layout effect when restoring plan 2.
@@ -100,7 +119,7 @@ function App() {
       return [...current, ...appearances];
     });
     return firstId;
-  }, [spaceAppearances.length]);
+  }, [plan, selectedSpace, spaceAppearances.length, SPACE_TABS, spaceTabLayouts]);
   const hubId = spaceAppearances.findIndex(space => space.agentHub);
   useLayoutEffect(() => {
     if (plan === '2' && hubId < 0) {
@@ -108,34 +127,32 @@ function App() {
     }
   }, [plan, hubId, addSpaces]);
   const confirmCreate = (name: string, theme: string, icon: string) => {
-    selectSpace(addSpaces([{name, icon}], spaceColors.find(item => item.color === theme) ?? spaceColors[0]));
+    if (childId !== null) requestSpace({type:'create', name, theme, icon});
+    else visitSpace(addSpaces([{name, icon}], spaceColors.find(item => item.color === theme) ?? spaceColors[0]));
     setCreateSpaceOpen(false);
   };
   const [editSpaceId, setEditSpaceId] = useState<number | null>(null);
   const cancelEdit = useCallback(() => setEditSpaceId(null), []);
   const confirmEdit = (appearance: SpaceAppearance) => {
-    setSpaceAppearances((current) => current.map((space, index) => index === editSpaceId ? {...space, ...appearance} : space));
+    if (childId !== null) requestSpace({type:'edit', id:childId, appearance});
+    else setSpaceAppearances((current) => current.map((space, index) => index === editSpaceId ? {...space, ...appearance} : space));
     setEditSpaceId(null);
   };
-  const [deletedSpaces, setDeletedSpaces] = useState<Set<number>>(new Set());
+  const [deletedSpaces, setDeletedSpaces] = usePlanState(plan, () => new Set<number>());
   // Keep each cleanup separate from individual deletions. Undo restores the
   // original IDs, tab layouts and appearances, even after leaving overview.
-  const [cleanups, setCleanups] = useState<number[][]>([]);
+  const [cleanups, setCleanups] = usePlanState<number[][]>(plan, () => []);
   const visibleSpaceIds = useMemo(() => {
+    if (remoteIds) return remoteIds;
     const hidden = new Set([...deletedSpaces, ...cleanups.flat()]);
-    return spaceAppearances.map((_, index) => index).filter(index => {
-      const space = spaceAppearances[index];
-      if (space.agentHub) return plan === '2';
-      if (space.agentRunning && plan === '2') return false;
-      return !hidden.has(index);
-    });
-  }, [deletedSpaces, cleanups, spaceAppearances, plan]);
+    return spaceAppearances.map((_, index) => index).filter(index => !hidden.has(index));
+  }, [remoteIds, deletedSpaces, cleanups, spaceAppearances]);
   // Keep the most recent batch mounted while overview is open. Undo can
   // reuse both the sidebar layouts and the already-composited thumbnails.
   const [cachedIds, setCachedIds] = useState<number[]>([]);
-  const mountedSpaceIds = useMemo(() => cachedIds.length
+  const mountedSpaceIds = useMemo(() => plan === '2' ? [selectedSpace] : cachedIds.length
     ? [...new Set([...cachedIds, ...visibleSpaceIds])].sort((a, b) => a - b)
-    : visibleSpaceIds, [cachedIds, visibleSpaceIds]);
+    : visibleSpaceIds, [plan, selectedSpace, cachedIds, visibleSpaceIds]);
   const cleanOtherSpaces = () => {
     const others = visibleSpaceIds.filter(id => id !== selectedSpace && !spaceAppearances[id].agentHub);
     if (!others.length) return;
@@ -146,16 +163,23 @@ function App() {
   const cancelDelete = useCallback(() => setDeleteSpaceId(null), []);
   const confirmDelete = () => {
     if (deleteSpaceId === null || spaceAppearances[deleteSpaceId].agentHub) return;
+    if (childId !== null) {
+      requestSpace({type:'delete', id:childId});
+      setDeleteSpaceId(null);
+      return;
+    }
     const position = visibleSpaceIds.indexOf(deleteSpaceId);
     const remaining = visibleSpaceIds.filter((id) => id !== deleteSpaceId);
     if (!remaining.length) return;
     setDeletedSpaces((current) => new Set(current).add(deleteSpaceId));
-    selectSpace(remaining[Math.min(position, remaining.length - 1)]);
+    const next = remaining[Math.min(position, remaining.length - 1)];
+    if (plan === '2') void closeSpaceWindows(next);
+    selectSpace(next);
     setDeleteSpaceId(null);
   };
-  const [mode, setMode] = useState<Mode>("vertical");
+  const [mode, setMode] = useState<Mode>(initialSpace?.mode ?? "vertical");
   const [verticalCollapsed, setVerticalCollapsed] = useState(false);
-  const [activeTabs, setActiveTabs] = useState<Record<number, string>>({});
+  const [activeTabs, setActiveTabs] = usePlanState<Record<number, string>>(plan, () => initialSpace?.activeTabs ?? {});
   const activeTab = activeTabs[selectedSpace] ?? initialSpaceTab(selectedSpace);
   const isNewTab = isNewTabId(activeTab);
   const setActiveTab = (id: string) => setActiveTabs((current) => ({ ...current, [selectedSpace]: id }));
@@ -168,9 +192,10 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const showSpaceMenu = () => setMenuOpen((open) => !open);
   const openOverview = useCallback(() => {
+    if (plan === '2') return;
     setMenuOpen(false);
     setOverviewOpen(true);
-  }, []);
+  }, [plan]);
   useEffect(() => {
     const closeMenu = () => setMenuOpen(false);
     window.addEventListener("tabbit-content-pointerdown", closeMenu);
@@ -186,12 +211,12 @@ function App() {
       if (shortcut === 'overview') return openOverview();
       const target = visibleSpaceIds[shortcut - 1];
       if (target === undefined) return;
-      selectSpace(target);
+      visitSpace(target);
       setMenuOpen(false);
     };
     window.addEventListener("keydown", switchSpace, true);
     return () => window.removeEventListener("keydown", switchSpace, true);
-  }, [openOverview, overviewOpen, deleteSpaceId, editSpaceId, createSpaceOpen, visibleSpaceIds]);
+  }, [openOverview, overviewOpen, deleteSpaceId, editSpaceId, createSpaceOpen, visibleSpaceIds, visitSpace]);
   const setAllGroups = (open:boolean) => {
     window.dispatchEvent(new CustomEvent("tabbit-set-all-groups", { detail:{ spaceId:selectedSpace, expanded:open } }));
     setMenuOpen(false);
@@ -199,23 +224,24 @@ function App() {
   const changeMode = (nextMode:Mode) => { setMode(nextMode); setMenuOpen(false); };
 
   const spaceContext = useMemo(() => ({
-    plan, selectedSpace, selectSpace, visibleSpaceIds, spaces:spaceAppearances,
+    plan, selectedSpace, selectSpace:visitSpace, visibleSpaceIds, spaces:spaceAppearances,
     switchPlan(next: string) {
       if (next === plan) return;
-      const ordinary = visibleSpaceIds.find(id => !spaceAppearances[id].agentHub && !spaceAppearances[id].agentRunning);
-      if (ordinary === undefined) selectSpace(addSpaces([{...defaultSpaceAppearances[0]}], spaceColors[0]));
-      else if (spaceAppearances[selectedSpace].agentHub || spaceAppearances[selectedSpace].agentRunning) selectSpace(ordinary);
+      if (childId !== null) return requestSpace({type:'exit'});
+      if (next === '1') void closeSpaceWindows();
       setPlan(next);
       localStorage.setItem(planKey, next);
     },
     startAgentTask(count: number) {
       if (plan === '2') {
+        if (childId !== null) return requestSpace({type:'tasks', count});
         if (hubId < 0) return;
         const offset = spaceAppearances[hubId].taskCount ?? 0;
         const first = appendAgentGroups(hubId, offset, count, agentTitles);
         setActiveTabs(current => ({ ...current, [hubId]:first }));
         setSpaceAppearances(current => current.map((space, id) => id === hubId
           ? { ...space, agentRunning:true, taskCount:offset + count } : space));
+        visitSpace(hubId);
         return;
       }
       const names = new Set(visibleSpaceIds.map(id => spaceAppearances[id].name));
@@ -228,7 +254,68 @@ function App() {
       }
       addSpaces(tasks, spaceColors[0]);
     },
-  }), [plan, hubId, selectedSpace, visibleSpaceIds, spaceAppearances, addSpaces]);
+  }), [plan, hubId, selectedSpace, visibleSpaceIds, spaceAppearances, addSpaces, visitSpace]);
+
+  // Only the main window allocates IDs and appends tasks. Child windows own
+  // their local tab selection and report it for the next time they open.
+  useLayoutEffect(() => {
+    if (childId === null && plan === '2') {
+      shareSpaces({spaces:spaceAppearances, visible:visibleSpaceIds, mode, activeTabs});
+    }
+  }, [plan, spaceAppearances, visibleSpaceIds, mode, activeTabs]);
+
+  useLayoutEffect(() => {
+    if (plan !== '2') return;
+    return listenForSpaces(state => {
+      if (childId === null) return;
+      state.spaces.forEach((_, id) => { SPACE_TABS[id] ??= emptySpaceTabs(); });
+      const offset = spaceAppearances[childId].taskCount ?? 0;
+      const count = (state.spaces[childId]?.taskCount ?? 0) - offset;
+      if (count > 0) setActiveTab(appendAgentGroups(childId, offset, count, agentTitles));
+      setSpaceAppearances(state.spaces);
+      setRemoteIds(state.visible);
+    }, request => {
+      if (childId !== null) return;
+      switch (request.type) {
+        case 'tasks': spaceContext.startAgentTask(request.count); break;
+        case 'select': if (visibleSpaceIds.includes(request.id)) visitSpace(request.id); break;
+        case 'create': confirmCreate(request.name, request.theme, request.icon); break;
+        case 'exit':
+          void focusSpace(selectedSpace, selectedSpace);
+          spaceContext.switchPlan('1');
+          break;
+        case 'edit':
+          if (!spaceAppearances[request.id]?.agentHub) setSpaceAppearances(current => current.map((space, id) =>
+            id === request.id ? {...space, name:request.appearance.name, icon:request.appearance.icon} : space));
+          break;
+        case 'delete':
+          if (request.id === selectedSpace || spaceAppearances[request.id]?.agentHub) break;
+          setDeletedSpaces(current => new Set(current).add(request.id));
+          void closeSpaceWindows(request.id);
+          break;
+        case 'layout':
+          if (spaceAppearances[request.id]?.taskCount !== request.taskCount) break;
+          spaceTabLayouts.set(request.id, request.layout);
+          setActiveTabs(current => current[request.id] === request.active ? current : {...current, [request.id]:request.active});
+          break;
+      }
+    });
+  });
+
+  useEffect(() => {
+    if (childId === null) return;
+    const report = () => {
+      const layout = spaceTabLayouts.get(selectedSpace);
+      if (layout) requestSpace({type:'layout', id:selectedSpace, active:activeTab, layout, taskCount:spaceAppearances[selectedSpace].taskCount});
+    };
+    report();
+    window.addEventListener('pagehide', report);
+    window.addEventListener('tabbit-layout-change', report);
+    return () => {
+      window.removeEventListener('pagehide', report);
+      window.removeEventListener('tabbit-layout-change', report);
+    };
+  }, [activeTab, selectedSpace, spaceAppearances[selectedSpace].taskCount]);
 
   // Both layouts keep the same persistent page hosts; only the browser chrome differs.
   const seedGroup = SPACE_TABS[selectedSpace].groups[activeTab];
@@ -247,9 +334,15 @@ function App() {
     <button className="vertical-mode-toggle" aria-label={verticalCollapsed ? '展开垂直标签栏' : '收起垂直标签栏'} aria-expanded={!verticalCollapsed} onClick={() => { beginBrowserLayoutChange(); setVerticalCollapsed(value => !value); }}>
       <VerticalToggleIcon/>
     </button>
-    <button className="vertical-space-entry" aria-label="空间菜单" onClick={event => { event.stopPropagation(); showSpaceMenu(); }}>
-      <OrganizeTabsMark/>
-    </button>
+    {childId === null ? (
+      <button className="vertical-space-entry" aria-label="空间菜单" aria-expanded={menuOpen}
+        onClick={event => { event.stopPropagation(); showSpaceMenu(); }}>
+        <OrganizeTabsMark/>
+      </button>
+    ) : (
+      <SpaceContainer selectedSpace={selectedSpace} expanded={menuOpen}
+        onClick={event => { event.stopPropagation(); showSpaceMenu(); }}/>
+    )}
   </div>;
 
   return (
@@ -268,7 +361,7 @@ function App() {
         <div className="browser-window">
           {mode === 'horizontal' ? (
             <>
-              <HorizontalTabs taskCount={spaceAppearances[selectedSpace].taskCount} menuOpen={menuOpen} spaceId={selectedSpace} onSpace={showSpaceMenu} selectedTab={activeTab} setSelectedTab={setActiveTab}/>
+              <HorizontalTabs key={plan} taskCount={spaceAppearances[selectedSpace].taskCount} menuOpen={menuOpen} spaceId={selectedSpace} onSpace={showSpaceMenu} selectedTab={activeTab} setSelectedTab={setActiveTab}/>
               <div className="horizontal-browser">
                 <WindowToolbar isNewTab={isNewTab} tabId={activeTab}/>
                 {content}
@@ -279,10 +372,10 @@ function App() {
               <div className="vertical-topbar" data-tauri-drag-region>
                 <WindowToolbar isNewTab={isNewTab} tabId={activeTab} showBookmarks={false} leading={verticalControls}/>
               </div>
-              <VerticalSpaceSwipe
+              <VerticalSpaceSwipe key={plan}
                 onOverview={openOverview}
                 renderPreview={id => <VerticalTabPreview spaceId={id} activeTab={activeTabs[id] ?? initialSpaceTab(id)}/>}
-                spaces={spaceAppearances} spaceId={selectedSpace} spaceIds={visibleSpaceIds} onSelect={selectSpace} collapsed={verticalCollapsed}
+                spaces={spaceAppearances} spaceId={selectedSpace} spaceIds={visibleSpaceIds} onSelect={visitSpace} collapsed={verticalCollapsed}
               >
                 <div className="vertical-sidebar-stack">
                   {mountedSpaceIds.map(id => (
@@ -307,7 +400,7 @@ function App() {
             onEdit={() => { setMenuOpen(false); if (!spaceAppearances[selectedSpace].agentHub) setEditSpaceId(selectedSpace); }}
             onDelete={() => { setMenuOpen(false); if (!spaceAppearances[selectedSpace].agentHub) setDeleteSpaceId(selectedSpace); }}
           />}
-          <GlassControls key={selectedSpace} spaceId={String(selectedSpace)} spaceName={spaceAppearances[selectedSpace].name}/>
+          <GlassControls key={mode + ":" + storageId(plan, selectedSpace)} spaceId={storageId(plan, selectedSpace)} spaceName={spaceAppearances[selectedSpace].name}/>
           {deleteSpaceId !== null && <SpaceDialog kind="delete" onCancel={cancelDelete} onConfirm={confirmDelete}/>}
           {editSpaceId !== null && <SpaceDialog kind="edit" key={`edit-${editSpaceId}`} space={spaceAppearances[editSpaceId]} onCancel={cancelEdit} onConfirm={confirmEdit}/>}
           {createSpaceOpen && <SpaceDialog kind="create" onCancel={cancelCreate} onConfirm={confirmCreate}/>}

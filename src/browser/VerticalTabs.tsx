@@ -1,8 +1,8 @@
 import TaskTabMotion from './TaskTabMotion';
-import { isAgentTab } from './tabs-data';
+import { useSpaceTabs } from './SpaceContext';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { IconFont, TabFavicon } from './BrowserIcons';
-import { INTERNAL_TAB_EVENT, SPACE_TABS, spaceTabLayouts, initialSpaceTabs, internalTabTitle, isTabGroup, type DemoGroup } from './tabs-data';
+import { INTERNAL_TAB_EVENT, isAgentTab, internalTabTitle, isTabGroup, type DemoGroup } from './tabs-data';
 
 function groupLineColor(color:string) {
   const token = /^var\(--color-([a-z]+)-\d+\)$/.exec(color);
@@ -20,6 +20,7 @@ function groupLineColor(color:string) {
 }
 
 export const VerticalTabPreview = memo(function VerticalTabPreview({ spaceId, activeTab }: {spaceId:number; activeTab:string}) {
+  const { SPACE_TABS, spaceTabLayouts, initialSpaceTabs } = useSpaceTabs();
   const seed = SPACE_TABS[spaceId];
   const layout = spaceTabLayouts.get(spaceId) ?? { tabs:initialSpaceTabs(spaceId), groups:seed.groups };
   const titles = Object.fromEntries([...seed.loose, ...Object.values(layout.groups).flatMap(group => group.tabs)].map(tab => [tab.id, tab.title]));
@@ -36,6 +37,7 @@ export const VerticalTabPreview = memo(function VerticalTabPreview({ spaceId, ac
 });
 
 export const VerticalSidebar = memo(function VerticalSidebar({ activeTab, onTab, spaceId, collapsed, active }: { activeTab:string; onTab:(spaceId:number,id:string)=>void; spaceId:number; collapsed:boolean; active:boolean }) {
+  const { SPACE_TABS, spaceTabLayouts, initialSpaceTabs, saveLayout } = useSpaceTabs();
   const seed = SPACE_TABS[spaceId];
   const [layouts, setLayouts] = useState(() => new Map<number, { tabs:string[]; groups:Record<string, DemoGroup> }>());
   const layout = layouts.get(spaceId) ?? spaceTabLayouts.get(spaceId) ?? { tabs:initialSpaceTabs(spaceId), groups:seed.groups };
@@ -122,7 +124,7 @@ export const VerticalSidebar = memo(function VerticalSidebar({ activeTab, onTab,
 
   const titles = useMemo(() => Object.fromEntries([...seed.loose, ...Object.values(tabGroups).flatMap(group => group.tabs)].map(tab => [tab.id, tab.title])), [seed, tabGroups]);
   const titleFor = (id:string) => internalTabTitle(id) ?? titles[id] ?? "New Tab";
-  useLayoutEffect(() => { spaceTabLayouts.set(spaceId, { tabs, groups:tabGroups }); }, [tabs, tabGroups, spaceId]);
+  useLayoutEffect(() => { saveLayout(spaceId, tabs, tabGroups); }, [tabs, tabGroups, spaceId]);
   function toggle(id:string) { setTabGroups(current => ({ ...current, [id]:{ ...current[id], expanded:!current[id].expanded } })); }
   const selectTab = (id:string) => onTab(spaceId, id);
   function addTab() { const id = crypto.randomUUID(); pendingNewTab.current = id; setTabs(current => [...current, id]); selectTab(id); window.dispatchEvent(new Event('tabbit-new-session')); }

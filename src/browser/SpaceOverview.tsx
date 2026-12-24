@@ -4,7 +4,7 @@ import { waitForWallpaperMedia } from '../personalized-home-2-0/themes/wallpaper
 import { SpaceContext } from './SpaceContext';
 import { spaceShortcut } from './spaceShortcuts';
 import AgentPage from './AgentPage';
-import { isAgentTab, agentTabPage, BOOKMARKS_TAB_ID, initialSpaceTab, isNewTabId, SPACE_TABS, spaceTabLayouts } from './tabs-data';
+import { isAgentTab, agentTabPage, BOOKMARKS_TAB_ID, isNewTabId, tabStoreFor } from './tabs-data';
 import { defaultSpaceGlass } from '../demoDefaults';
 import { readFillPalette, readFillControls, resolveMergedGradient } from '../themeFillPalette';
 import { getBundledWallpaper } from '../personalized-home-2-0/themes/officialWallpapers';
@@ -47,6 +47,8 @@ function markCurrentSpace(switcher: Element, id: number) {
     dot.querySelector('i')!.style.cssText = current ? 'opacity:0' : 'opacity:1';
   });
 }
+
+const { SPACE_TABS, spaceTabLayouts, initialSpaceTab } = tabStoreFor('1');
 
 function renderThumbnail(host: HTMLElement, template: HTMLElement, layer: Element | undefined, id: number, tab: string, liveMedia: HTMLVideoElement | HTMLImageElement | null) {
   const shell = template.cloneNode(true) as HTMLElement;
@@ -235,7 +237,9 @@ export default function SpaceOverview({ activeTabs, mountedSpaceIds, onClose, di
   function animateCard(card: HTMLElement, index: number, returning = false) {
     const rect = card.getBoundingClientRect();
     const browser = dialog.current!.parentElement!.querySelector(':scope > .browser-window')!;
-    const dot = browser.querySelector('[data-space-dot="' + card.dataset.id + '"], .horizontal-tabs .space-container .space-icon')!.getBoundingClientRect();
+    const anchor = browser.querySelector('.space-switcher:not([hidden]) [data-space-dot="' + card.dataset.id + '"]')
+      ?? browser.querySelector('.vertical-space-entry, .horizontal-tabs .space-container .space-icon')!;
+    const dot = anchor.getBoundingClientRect();
     const x = dot.x + dot.width / 2 - rect.x - rect.width / 2;
     const y = dot.y + dot.height / 2 - rect.y - rect.height / 2;
     const move = (dx: number, dy: number) => 'translate(' + dx + 'px,' + dy + 'px)';

@@ -71,7 +71,7 @@ html[data-window-fill-mode="wallpaper"] .window-theme-fill { background:var(--wi
   line-height: 1rem;
   font-weight: 500;
 }
-[data-mode="dark"] .mode-horizontal .space-container:not(.single-space) { box-shadow:0 0 4px rgba(255,255,255,.3) inset,inset 0 0 0 var(--border-thin) var(--nine-color-border-alpha-subtle); }
+[data-mode="dark"] .space-container:not(.single-space) { box-shadow:0 0 4px rgba(255,255,255,.3) inset,inset 0 0 0 var(--border-thin) var(--nine-color-border-alpha-subtle); }
 .space-container:hover { background: var(--color-fill-a2); }
 .space-container.single-space { width: 32px; justify-content: center; box-shadow: none; }
 .space-content-clip { display: block; overflow: hidden; }
@@ -374,7 +374,7 @@ html[data-default-tab-icon="true"][data-mode="dark"] .new-tab-page-icon { backgr
 .vertical-topbar { grid-column:1 / -1; grid-row:1; min-width:0; }
 .vertical-topbar .address-row { padding:6px 6px 6px 110px; }
 .vertical-topbar-controls { display:flex; flex:none; align-items:center; gap:4px; height:var(--toolbar-control-height); }
-.vertical-topbar-controls > button { width:var(--toolbar-control-height); height:var(--toolbar-control-height); flex-basis:var(--toolbar-control-height); }
+.vertical-topbar-controls > button:where(:not(.space-container)) { width:var(--toolbar-control-height); height:var(--toolbar-control-height); flex-basis:var(--toolbar-control-height); }
 .mode-vertical .vertical-sidebar { grid-column:1; grid-row:2; }
 .mode-vertical .vertical-browser-container { grid-column:2; grid-row:2; padding:0; }
 
@@ -392,7 +392,7 @@ html[data-default-tab-icon="true"][data-mode="dark"] .new-tab-page-icon { backgr
 .vertical-mode-toggle[aria-expanded="true"] .vertical-toggle-bar { transform:scaleX(1); }
 @media(prefers-reduced-motion:reduce) { .vertical-toggle-bar { transition:none; } }
 
-.mode-vertical .vertical-topbar-controls :is(.vertical-mode-toggle,.space-container) { height:30px; }
+.mode-vertical .vertical-topbar-controls .vertical-mode-toggle { height:30px; }
 
 @font-face { font-family:Inter; src:url('/personalized-home-2-0/asset/fonts/inter-variable.woff2') format('woff2'); font-weight:100 900; font-style:normal; font-display:swap; }
 .sidebar-search-area { flex:none; padding:0 var(--sidebar-end-gap,6px) 6px 6px; }
@@ -488,4 +488,6 @@ html[data-default-tab-icon="true"][data-mode="dark"] .new-tab-page-icon { backgr
 
 .vertical-space-entry { display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; border-radius:var(--tab-radius); }
 .vertical-space-entry img { width:16px; height:16px; }
+.vertical-topbar-controls .space-container { max-width:160px; }
+.vertical-topbar-controls .space-content > span { overflow:hidden; text-overflow:ellipsis; }
 .vertical-space-entry:hover { background:var(--nine-color-fill-layer-muted); }

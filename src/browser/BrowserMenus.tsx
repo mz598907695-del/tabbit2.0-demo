@@ -3,7 +3,7 @@ import { menuDocument, nativeMac, setMenuCached } from '../nativeSurfaces';
 import { invoke } from '@tauri-apps/api/core';
 import { spaceIconOptions } from '../spaceIcons';
 import { SpaceContext } from './SpaceContext';
-import { initialSpaceTabs, isTabGroup, spaceTabLayouts } from './tabs-data';
+import { isTabGroup, tabStoreFor } from './tabs-data';
 import BrowserIdeasMenu from './BrowserIdeasMenu';
 import BrowserMoreMenu from './BrowserMoreMenu';
 import ProfileMenu from './ProfileMenu';
@@ -68,13 +68,14 @@ export function ToolbarMenu({kind,anchor,onClose}:{kind:'ideas'|'more'|'profile'
 }
 
 export function BrowserSpaceMenu(props:Omit<ComponentProps<typeof SpaceMenu>, 'hasGroups'>) {
-  const {selectedSpace, selectSpace, visibleSpaceIds, spaces} = useContext(SpaceContext);
+  const {plan, selectedSpace, selectSpace, visibleSpaceIds, spaces} = useContext(SpaceContext);
+  const { spaceTabLayouts, initialSpaceTabs } = tabStoreFor(plan);
   const tabs = spaceTabLayouts.get(selectedSpace)?.tabs ?? initialSpaceTabs(selectedSpace);
   // The isolated menu document has no access to runtime-created tab layouts.
   const hasGroups = tabs.some(isTabGroup);
-  const data:MenuData = {kind:'space',selectedSpace,visibleSpaceIds,mode:props.mode,hasGroups,
+  const data:MenuData = {kind:'space',plan,selectedSpace,visibleSpaceIds,mode:props.mode,hasGroups,
     spaces:spaces.map(({name,icon,agentRunning,agentHub})=>({name,agentRunning,agentHub,icon:spaceIconOptions.find(item=>item.src===icon)?.name ?? icon}))};
-  const anchor = document.querySelector<HTMLElement>(props.mode === 'vertical' ? '.vertical-space-entry' : '.space-container');
+  const anchor = document.querySelector<HTMLElement>(props.mode === 'vertical' ? '.vertical-topbar-controls :is(.vertical-space-entry, .space-container)' : '.space-container');
   return <Popover anchor={anchor} data={data} onClose={props.onClose} onAction={action=>{
     if (typeof action === 'number' && visibleSpaceIds.includes(action)) selectSpace(action);
     if (action === 'overview') props.onOverview();

@@ -22,6 +22,7 @@ export type ActionsData = {
 };
 export type MenuData = {kind:'notifications';initialEntry?:string} | ActionsData | {kind:'model';selection:ModelSelection} | {kind:'approval';policy:string} | ChoiceData | TabListData | { kind:'ideas'|'more'|'profile' } | {
   kind:'space';
+  plan?:string;
   mode:Mode;
   hasGroups:boolean;
   selectedSpace:number;

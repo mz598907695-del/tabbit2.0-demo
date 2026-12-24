@@ -57,7 +57,7 @@ test('a saved fill override preserves its opposite mode and all other theme defa
   assert.equal(palette['蓝色'].light.opacity,55);
   assert.equal(palette['蓝色'].dark.color,'#245cb0');
   assert.equal(palette['粉色'].light.color,'#f6a8ff');
-  assert.equal(api.resolveFillOpacity('#47b2ff','dark',palette,0),80);
+  assert.equal(api.resolveFillOpacity('#47b2ff','dark',palette,0),20);
 });
 
 test('fill concentration blends toward mode neutrals without changing opacity or authored colors',()=>{
@@ -73,7 +73,7 @@ test('fill concentration blends toward mode neutrals without changing opacity or
   api.updateFillStrength(50);
   assert.equal(api.resolveFillColor('#47b2ff','light',palette),'#9ac1fc');
   assert.equal(palette['蓝色'].light.color,'#3a88fe');
-  assert.equal(api.resolveFillOpacity('#47b2ff','light',palette,0),80);
+  assert.equal(api.resolveFillOpacity('#47b2ff','light',palette,0),20);
 });
 
 test('both controls remember global values across themes modes and reload including zero',()=>{
@@ -137,16 +137,21 @@ test('single gradient preserves control memory and computes endpoints independen
   assert.equal(api.resolveMergedGradient('#47b2ff','dark',palette).bottom,'#222122');
 });
 
-test('fresh packaged defaults retain the captured color theme and system color preference',()=>{
+test('fresh packages start in dark gray with the widget board hidden',()=>{
   const load=modules(),store=storage();
   load(resolve('src/demoDefaults.ts')).initializeDemoDefaults(store,true);
   const api=load(resolve('src/windowAppearance.ts'));
-  assert.equal(api.readWindowAppearance(store),'system');
+  assert.equal(api.readWindowAppearance(store),'dark');
+  assert.equal(store.getItem('tabbit-color-window-appearance-v1:0'),'dark');
+  assert.equal(store.getItem('tabbit-glass-theme:0'),'dark');
+  assert.equal(JSON.parse(store.getItem('tabbit-glass-space:0')).color,'#f2f7ff');
   assert.equal(api.resolveWindowAppearance(api.readWindowAppearance(store),true),'dark');
-  assert.equal(api.resolveWindowAppearance(api.readWindowAppearance(store),false),'light');
+  assert.equal(api.resolveWindowAppearance(api.readWindowAppearance(store),false),'dark');
   const preferences=JSON.parse(store.getItem('personalized-home-2-0-preferences'));
   const captured=JSON.parse(JSON.parse(readFileSync(resolve('src/demo-defaults.json'),'utf8')).storage['personalized-home-2-0-preferences']);
   assert.equal(load(resolve('src/themeSelection.ts')).resolveThemeSource(preferences.theme,preferences.themeSource),'color');
+  assert.equal(preferences.shortcuts,false);
+  assert.equal(preferences.theme,'dark');
   assert.equal(preferences.theme,captured.theme);
   assert.equal(preferences.appearance,captured.appearance);
 });
@@ -172,12 +177,12 @@ test('system changes update content tokens and the native callback with the same
   assert.deepEqual(native,['dark','light']);
 });
 
-test('single gradient starts at saturation 20 and opacity 80 despite legacy controls',()=>{
+test('single gradient starts at saturation 0 and opacity 20 despite legacy controls',()=>{
   const store=storage({'tabbit-window-fill-controls-v1':JSON.stringify({strength:100,opacity:0,renderMode:'layered'})});
   const api=modules({localStorage:store,window:{dispatchEvent:()=>{}},Event})(resolve('src/themeFillPalette.ts'));
-  assert.equal(api.resolveFillStrength(),20);
-  assert.equal(api.resolveFillOpacity('#47b2ff','light',api.readFillPalette(store),60),80);
-  assert.equal(api.resolveFillOpacity('#47b2ff','dark',api.readFillPalette(store),40),80);
+  assert.equal(api.resolveFillStrength(),0);
+  assert.equal(api.resolveFillOpacity('#47b2ff','light',api.readFillPalette(store),60),20);
+  assert.equal(api.resolveFillOpacity('#47b2ff','dark',api.readFillPalette(store),40),20);
 });
 
 test('space fill adjustments preserve legacy values and other spaces across reload', () => {

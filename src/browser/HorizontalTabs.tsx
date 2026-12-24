@@ -1,10 +1,10 @@
 import TaskTabMotion from './TaskTabMotion';
-import { isAgentTab } from './tabs-data';
+import { useSpaceTabs } from './SpaceContext';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BrowserTabList } from './BrowserMenus';
 import { IconFont, TabFavicon } from './BrowserIcons';
 import { SpaceContainer } from './SpaceMenu';
-import { BRAND_GROUP_ID, GROUP_DIVIDER_SPACE, INTERNAL_TAB_EVENT, SPACE_TABS, spaceTabLayouts, initialSpaceTabs, internalTabTitle, isTabGroup, type DemoGroup } from './tabs-data';
+import { BRAND_GROUP_ID, GROUP_DIVIDER_SPACE, INTERNAL_TAB_EVENT, isAgentTab, internalTabTitle, isTabGroup, type DemoGroup } from './tabs-data';
 
 function CollapsedBrandContent({ expanded = false, onToggle, label = "品牌资源", color = "var(--color-orange-4)" }: { expanded?: boolean; onToggle?: () => void; label?: string; color?: string }) {
   const arrow = <IconFont name="jiantou-v-xiangyou"/>;
@@ -48,10 +48,11 @@ export function HorizontalTabPreview({ spaceId, selectedTab }: Pick<HorizontalTa
 }
 
 function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }: Omit<HorizontalTabsProps, "onSpace"> & { active: boolean }) {
+  const { SPACE_TABS, spaceTabLayouts, initialSpaceTabs, saveLayout } = useSpaceTabs();
   const seed = SPACE_TABS[spaceId];
   const [tabs, setTabs] = useState(() => spaceTabLayouts.get(spaceId)?.tabs ?? initialSpaceTabs(spaceId));
   const [tabGroups, setTabGroups] = useState(() => spaceTabLayouts.get(spaceId)?.groups ?? seed.groups);
-  useEffect(() => { if (active) spaceTabLayouts.set(spaceId, { tabs, groups: tabGroups }); }, [active, spaceId, tabs, tabGroups]);
+  useEffect(() => { if (active) saveLayout(spaceId, tabs, tabGroups); }, [active, spaceId, tabs, tabGroups]);
   useEffect(() => {
     if (!active) return;
     const setAll = (event: Event) => {

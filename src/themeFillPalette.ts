@@ -89,7 +89,7 @@ export function resolveMergedGradient(color:string, mode:FillMode, palette:FillP
 }
 
 export function resolveFillStrength(spaceId?:string):number {
-  return readFillControls(spaceId).strength ?? 20;
+  return readFillControls(spaceId).strength ?? 0;
 }
 
 export function updateFillStrength(strength:number, spaceId?:string) {
@@ -97,7 +97,7 @@ export function updateFillStrength(strength:number, spaceId?:string) {
 }
 
 export function resolveFillOpacity(_color:string, _mode:FillMode, _palette:FillPalette, _fallback:number, spaceId?:string):number {
-  return readFillControls(spaceId).opacity ?? 80;
+  return readFillControls(spaceId).opacity ?? 20;
 }
 
 export function updateFillOpacity(opacity:number, spaceId?:string) {

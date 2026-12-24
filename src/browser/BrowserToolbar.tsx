@@ -14,8 +14,8 @@ const bookmarks: { label: string; folder?: boolean; site?: string }[] = [
   { label: "Grok", site: "grok" }, { label: "Claude", site: "claude" },
 ];
 export default function WindowToolbar({ isNewTab, tabId, leading, showBookmarks = true }: { isNewTab: boolean; tabId: string; leading?:React.ReactNode; showBookmarks?:boolean }) {
-  const { selectedSpace } = useContext(SpaceContext);
-  const addressKey = `${selectedSpace}:${tabId}`;
+  const { plan, selectedSpace } = useContext(SpaceContext);
+  const addressKey = `${plan}:${selectedSpace}:${tabId}`;
   const inputRef = useRef<HTMLInputElement>(null);
   const profileButtonRef = useRef<HTMLButtonElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);

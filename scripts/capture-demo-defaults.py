@@ -34,6 +34,12 @@ for key in keys[:5] + ['personalized-home-2-0-preferences', 'personalized-home-2
     if key not in values:
         raise SystemExit(f'Missing required desktop default: {key}')
     json.loads(values[key])
+# Keep the shipping appearance independent of the current development session.
+prefs_key = 'personalized-home-2-0-preferences'
+prefs = json.loads(values[prefs_key])
+prefs.update(theme='dark', appearance='dark', themeSource='color', shortcuts=False)
+values[prefs_key] = json.dumps(prefs, ensure_ascii=False, separators=(',', ':'))
+values['tabbit-glass-space:0'] = json.dumps(dict(color='#f2f7ff', tint=20, clear=False, veil=0, highlight=0, edge=15), separators=(',', ':'))
 body = json.dumps(values, ensure_ascii=False, sort_keys=True)
 version = hashlib.sha256(body.encode()).hexdigest()[:12]
 target.write_text(json.dumps({'version': version, 'storage': values}, ensure_ascii=False, indent=2) + '\n')

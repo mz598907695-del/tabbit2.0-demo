@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { SpaceContext } from './browser/SpaceContext';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { usePageSwipe } from './personalized-home-2-0/usePageSwipe';
 import { publishSpaceGesture } from './spaceTransition';
 import { SpaceOverviewIcon } from './browser/BrowserIcons';
@@ -7,6 +8,7 @@ import SpaceIcon, { type SpaceAppearance } from './SpaceIcon';
 type Preview = { from:number; to:number; progress:number };
 type Props = { onOverview:()=>void; renderPreview:(spaceId:number)=>ReactNode; children:ReactNode; spaces:SpaceAppearance[]; spaceId:number; spaceIds:number[]; onSelect:(id:number)=>void; collapsed:boolean };
 export default function VerticalSpaceSwipe({ onOverview, renderPreview, children, spaces, spaceId, spaceIds, onSelect, collapsed }:Props) {
+  const { plan } = useContext(SpaceContext);
   const root = useRef<HTMLDivElement>(null);
   const tooltipId = useId();
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -64,7 +66,7 @@ export default function VerticalSpaceSwipe({ onOverview, renderPreview, children
     return () => entryAnimation.current?.cancel();
   }, [spaceId]);
   usePageSwipe(root, {
-    blocked:collapsed,
+    blocked:collapsed || plan === '2',
     pages:spaceIds.map(id => ({name:spaces[id].name})), index,
     swipeWidth:'root',
     onSelect:next => {
@@ -91,7 +93,7 @@ export default function VerticalSpaceSwipe({ onOverview, renderPreview, children
     {children}
     {preview && <div className="vertical-space-preview" inert aria-hidden="true" style={{transform:`translateX(${previewDirection*(1-animatedProgress)*100}%)`,opacity:animatedProgress}}>{renderPreview(spaceIds[preview.to])}</div>}
     <div className={`vertical-sidebar-footer ${directManipulation ? 'is-space-gesturing' : ''}`} inert={collapsed} aria-hidden={collapsed || undefined} data-tauri-drag-region>
-      <div className="space-switcher" hidden={spaceIds.length < 2} data-tauri-drag-region>{spaceIds.map((id, slot) => {
+      <div className="space-switcher" hidden={plan === '2' || spaceIds.length < 2} data-tauri-drag-region>{spaceIds.map((id, slot) => {
         const weight = preview ? slot === preview.from ? 1 - animatedProgress : slot === preview.to ? animatedProgress : 0 : slot === index ? 1 : 0;
         const running = spaces[id].agentRunning;
         const tipId = `${tooltipId}-${id}`;
