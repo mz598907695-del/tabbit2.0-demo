@@ -1,3 +1,4 @@
+import {useBrowserNavigation, WebPage, pageAt, closeSpacePages} from './browser/WebPage';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { beginBrowserLayoutChange } from './browserLayoutMotion';
 import './styles/tokens.css';
@@ -169,6 +170,7 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
     const position = visibleSpaceIds.indexOf(deleteSpaceId);
     const remaining = visibleSpaceIds.filter((id) => id !== deleteSpaceId);
     if (!remaining.length) return;
+    closeSpacePages(plan,deleteSpaceId);
     setDeletedSpaces((current) => new Set(current).add(deleteSpaceId));
     const next = remaining[Math.min(position, remaining.length - 1)];
     if (plan === '2') void closeSpaceWindows(next);
@@ -204,14 +206,18 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
     beginBrowserLayoutChange(260);
     rightPanel[1](panel => panel === 'chat' ? null : 'chat');
   };
-  const isNewTab = isNewTabId(activeTab);
+  const website = useBrowserNavigation(activeTab,plan,selectedSpace);
+  const isNewTab = !website && isNewTabId(activeTab);
   const setActiveTab = (id: string) => setActiveTabs((current) => ({ ...current, [selectedSpace]: id }));
   const setVerticalActiveTab = useCallback((spaceId:number, id:string) => setActiveTabs((current) => ({ ...current, [spaceId]:id })), []);
   useEffect(() => {
-    const openWorkspace = () => setActiveTabs(current => ({ ...current, [selectedSpace]:"new" }));
+    const openWorkspace = () => {
+      const home = pageAt(plan,selectedSpace,'new') ? crypto.randomUUID() : 'new';
+      window.dispatchEvent(new CustomEvent('tabbit-open-internal-tab',{detail:{id:home}}));
+    };
     window.addEventListener("tabbit-open-ai-workspace", openWorkspace);
     return () => window.removeEventListener("tabbit-open-ai-workspace", openWorkspace);
-  }, [selectedSpace]);
+  }, [selectedSpace,plan]);
   const [menuOpen, setMenuOpen] = useState(false);
   const showSpaceMenu = () => setMenuOpen((open) => !open);
   const openOverview = useCallback(() => {
@@ -344,7 +350,7 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
   const seedGroup = SPACE_TABS[selectedSpace].groups[activeTab];
   const savedGroup = mode === 'vertical' ? spaceTabLayouts.get(selectedSpace)?.groups[activeTab] : undefined;
   const content = <RightPanelContext.Provider value={rightPanel}><WindowWallpaperContext.Provider value={setWindowWallpaper}><BrowserContent isNewTab={isNewTab} chat={<ChatSidebar covered={overviewOpen} open={chatOpen} onClose={toggleChat}/>}>
-    {isTabGroup(activeTab) ? (
+    {website ? <WebPage page={website} covered={overviewOpen}/> : isTabGroup(activeTab) ? (
       <section className="group-page">
         <h1><span className="collapsed-group-dot" style={{ background:savedGroup?.color ?? seedGroup?.color }}/>{savedGroup?.label ?? seedGroup?.label}</h1>
       </section>

@@ -1,3 +1,5 @@
+import {useWebTabs} from './WebPage';
+import {resolveAddress} from './siteAddress';
 import { ToolbarMenu } from './BrowserMenus';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -16,6 +18,9 @@ const bookmarks: { label: string; folder?: boolean; site?: string }[] = [
 export default function WindowToolbar({ chatOpen,onChat,isNewTab, tabId, leading, showBookmarks = true }: { chatOpen:boolean; onChat:()=>void; isNewTab: boolean; tabId: string; leading?:React.ReactNode; showBookmarks?:boolean }) {
   const { plan, selectedSpace } = useContext(SpaceContext);
   const tools = useToolbarPanel();
+  const tabs = useWebTabs();
+  const page = tabs.visible(tabId);
+  const address = page?.url ?? tabAddressFor(tabId);
   const addressKey = `${plan}:${selectedSpace}:${tabId}`;
   const inputRef = useRef<HTMLInputElement>(null);
   const profileButtonRef = useRef<HTMLButtonElement>(null);
@@ -60,14 +65,16 @@ export default function WindowToolbar({ chatOpen,onChat,isNewTab, tabId, leading
     };
   }, []);
 
-  const [addresses, setAddresses] = useState<Record<string, string>>({});
+  const [draft,setDraft] = useState<{key:string;value:string}>();
+  useEffect(()=>{setDraft(undefined);},[addressKey]);
+  const resetAddress = () => { setDraft(undefined); inputRef.current?.setCustomValidity(''); };
   return <>
     <div className="address-row" data-tauri-drag-region>
       {leading}
       <div className="nav-actions address-actions-left" data-tauri-drag-region>
-        <button aria-label="后退" disabled><span className="navigation-arrow is-back" aria-hidden="true"/></button>
-        <button aria-label="前进" disabled><span className="navigation-arrow" aria-hidden="true"/></button>
-        <button aria-label="刷新" disabled={isNewTab}><IconFont name="nav-refresh"/></button>
+        <button aria-label="后退" disabled={!page} onClick={()=>tabs.control(tabId,'back')}><span className="navigation-arrow is-back" aria-hidden="true"/></button>
+        <button aria-label="前进" disabled={!page?.forward && !tabs.get(tabId)?.home} onClick={()=>tabs.control(tabId,'forward')}><span className="navigation-arrow" aria-hidden="true"/></button>
+        <button aria-label="刷新" disabled={isNewTab} onClick={()=>tabs.control(tabId,'reload')}><IconFont name="nav-refresh"/></button>
       </div>
       <div className="address-field" onPointerDown={event => {
         addressWasDragged.current = false;
@@ -78,7 +85,23 @@ export default function WindowToolbar({ chatOpen,onChat,isNewTab, tabId, leading
         if (addressWasDragged.current) { addressWasDragged.current = false; return; }
         if (!(event.target as HTMLElement).closest("button")) inputRef.current?.focus();
       }}>
-        <input ref={inputRef} className="address-input" aria-label="地址栏" placeholder="搜索或输入网址" value={addresses[addressKey] ?? tabAddressFor(tabId)} onChange={(event) => setAddresses((current) => ({ ...current, [addressKey]: event.target.value }))} spellCheck={false} autoComplete="off"/>
+        <input ref={inputRef} className="address-input" aria-label="地址栏" placeholder="搜索或输入网址" value={draft?.key===addressKey ? draft.value : address}
+          onChange={event=>{event.target.setCustomValidity(''); setDraft({key:addressKey,value:event.target.value});}}
+          onBlur={resetAddress}
+          onKeyDown={event=>{
+            if(event.nativeEvent.isComposing) return;
+            if(event.key==='Escape') { resetAddress(); event.currentTarget.blur(); }
+            if(event.key!=='Enter') return;
+            event.preventDefault();
+            const url=resolveAddress(event.currentTarget.value);
+            if(!url) {
+              event.currentTarget.setCustomValidity('请输入网址或搜索关键词');
+              event.currentTarget.reportValidity();
+              return;
+            }
+            tabs.navigate(tabId,url,event.metaKey || event.ctrlKey);
+            event.currentTarget.blur();
+          }} spellCheck={false} autoComplete="off"/>
         <div className="address-field-actions">
           <button type="button" aria-label="收藏当前页面"><IconFont name="xingxing"/></button>
           <button type="button" aria-label="翻译此页" title="翻译此页" aria-haspopup="dialog" aria-expanded={tools.kind==='translate'} onClick={e=>tools.toggle(e.currentTarget,'translate')}><IconFont name="yuyan_zhongwen_yingwen"/></button>
@@ -94,7 +117,7 @@ export default function WindowToolbar({ chatOpen,onChat,isNewTab, tabId, leading
         <button ref={ideasButtonRef} className="toolbar-icon-button" aria-label="妙招" aria-haspopup="dialog" aria-expanded={ideasOpen} onClick={() => { setProfileOpen(false); setMoreOpen(false); setIdeasOpen(open => !open); }}><IconFont name="dengpao_xiangfa"/></button>
         <button className="chat-button" aria-label={chatOpen?"关闭对话面板":"Chat"} aria-expanded={chatOpen} onClick={onChat}><span className="chat-button-icon" aria-hidden="true"/><span>Chat</span></button>
       </div>
-      {tools.panel(tabAddressFor(tabId))}
+      {tools.panel(address)}
       {profileOpen && profileButtonRef.current && <ToolbarMenu kind="profile" anchor={profileButtonRef.current} onClose={() => setProfileOpen(false)}/>}
       {moreOpen && moreButtonRef.current && <ToolbarMenu kind="more" anchor={moreButtonRef.current} onClose={() => setMoreOpen(false)}/>}
       {ideasOpen && ideasButtonRef.current && <ToolbarMenu kind="ideas" anchor={ideasButtonRef.current} onClose={closeIdeas}/>}
@@ -103,11 +126,14 @@ export default function WindowToolbar({ chatOpen,onChat,isNewTab, tabId, leading
   </>;
 }
 
-export function BookmarksRow() { return (
+export function BookmarksRow() {
+  const tabs=useWebTabs();
+  return (
   <div className="bookmarks-bar">
     <div className="bookmarks-clip">
       <div className="bookmarks-row" data-tauri-drag-region>
-        {bookmarks.map((bookmark) => <button type="button" className="bookmark" key={bookmark.label}>
+        {bookmarks.map((bookmark) => <button type="button" className="bookmark" key={bookmark.label}
+          onClick={()=>{if(bookmark.site) tabs.navigate('',tabAddressFor('home:'+bookmark.site),true);}}>
           {bookmark.folder ? <IconFont name="wenjianjia_3"/> : <SiteFavicon site={bookmark.site ?? ""}/>}<span>{bookmark.label}</span>
         </button>)}
       </div>

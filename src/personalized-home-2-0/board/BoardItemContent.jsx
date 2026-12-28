@@ -14,7 +14,12 @@ export function BoardItemContent({ item, appearanceTheme, shortcutSize, shortcut
   return <a className="shortcut" href={item.url} target="_blank" rel="noreferrer" title={item.label}
     aria-label={editing ? `选择${boardItemName(item)}，方向键移动` : `打开 ${item.service || item.label}`}
     draggable={false} onFocus={onSelect} onKeyDown={onKeyDown}
-    onClick={event => { if (editing) { event.preventDefault(); onSelect?.(); } }}>
+    onClick={event => {
+      if (editing) { event.preventDefault(); onSelect?.(); return; }
+      if (event.defaultPrevented || event.altKey) return;
+      const request = new CustomEvent('tabbit-open-website', {detail:event.currentTarget.href, cancelable:true});
+      if (!window.dispatchEvent(request)) event.preventDefault();
+    }}>
     {artwork}
   </a>;
 }

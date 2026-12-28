@@ -1,3 +1,4 @@
+mod browser_page;
 mod chat_window;
 mod space_windows;
 
@@ -374,7 +375,7 @@ fn initialize_backplate(window: &tauri::WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![align_window_buttons, chat_button, chat_window::chat_window, chat_window::chat_composer, space_windows::open_space_window, space_windows::close_space_windows, space_dialog, menu_popover, context_menu, overview_toolbar, update_glass, set_window_appearance, page_switch_haptic, record_swipe_trace, set_app_icon, audio_visualizer::audio_visualizer_start, audio_visualizer::audio_visualizer_sample, audio_visualizer::audio_visualizer_stop, audio_visualizer::audio_visualizer_output])
+        .invoke_handler(tauri::generate_handler![browser_page::browser_page, align_window_buttons, chat_button, chat_window::chat_window, chat_window::chat_composer, space_windows::open_space_window, space_windows::close_space_windows, space_dialog, menu_popover, context_menu, overview_toolbar, update_glass, set_window_appearance, page_switch_haptic, record_swipe_trace, set_app_icon, audio_visualizer::audio_visualizer_start, audio_visualizer::audio_visualizer_sample, audio_visualizer::audio_visualizer_stop, audio_visualizer::audio_visualizer_output])
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())

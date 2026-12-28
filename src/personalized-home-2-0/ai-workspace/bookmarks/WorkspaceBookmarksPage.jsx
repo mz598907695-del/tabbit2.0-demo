@@ -144,7 +144,12 @@ export default function WorkspaceBookmarksPage({ embedded = false, active = true
     if (!urls.length) { notify('没有可打开的网址，请先编辑收藏。', true); return; }
     const execute = () => {
       const opened = [];
-      urls.forEach(url => { const tab = window.open(url, '_blank'); if (tab) { tab.opener = null; opened.push(url); } });
+      urls.forEach(url => {
+        const request = new CustomEvent('tabbit-open-website', {detail:url, cancelable:true});
+        if (!window.dispatchEvent(request)) { opened.push(url); return; }
+        const tab = window.open(url, '_blank');
+        if (tab) { tab.opener = null; opened.push(url); }
+      });
       if (opened.length) safely(() => commit({ type: 'visit', ids: links.filter(node => opened.includes(node.url)).map(node => node.id) }, '已打开收藏', { undoable: false }));
       if (opened.length < urls.length) notify(`已打开 ${opened.length} 个链接，其余被浏览器拦截。可允许本站弹出窗口后重试，或复制链接。`, true);
     };

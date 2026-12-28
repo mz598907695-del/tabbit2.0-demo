@@ -1,3 +1,4 @@
+import {pageAt,requestPagePreview} from './WebPage';
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { waitForWallpaperMedia } from '../personalized-home-2-0/themes/wallpaper-video';
@@ -63,14 +64,21 @@ function renderThumbnail(host: HTMLElement, template: HTMLElement, layer: Elemen
   }
   shell.querySelectorAll('[data-tauri-drag-region]').forEach(node => node.removeAttribute('data-tauri-drag-region'));
   shell.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
-  shell.querySelector<HTMLInputElement>('.address-input')!.value = tabAddressFor(tab);
+  const site = pageAt('1',id,tab);
+  shell.querySelector<HTMLInputElement>('.address-input')!.value = site?.url ?? tabAddressFor(tab);
   const home = shell.querySelector<HTMLElement>('.persistent-new-tab')!;
   const page = shell.querySelector<HTMLElement>('.persistent-browser-page')!;
-  home.hidden = !isNewTabId(tab);
+  home.hidden = !!site || !isNewTabId(tab);
   page.hidden = !home.hidden;
   if (home.hidden) {
     home.remove();
-    if (tab !== BOOKMARKS_TAB_ID) {
+    if (site) {
+      const image = new Image();
+      image.alt = site.title;
+      image.style.cssText = 'width:100%;height:100%;min-height:0;object-fit:cover;object-position:top left';
+      page.replaceChildren(image);
+      requestPagePreview(site.key,image);
+    } else if (tab !== BOOKMARKS_TAB_ID) {
       page.replaceChildren();
       const group = (spaceTabLayouts.get(id) ?? SPACE_TABS[id]).groups[tab];
       if (group) {

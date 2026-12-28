@@ -11,6 +11,7 @@
 @property(nonatomic) BOOL ready;
 @property(nonatomic) NSSize profileSize;
 @property(nonatomic) BOOL profile;
+@property(nonatomic, strong) NSImageView *transition;
 @property(nonatomic, copy) NSString *payload;
 @property(nonatomic, copy) NSString *document;
 @end
@@ -25,7 +26,9 @@
     [_content setValue:@NO forKey:@"drawsBackground"];
     _content.navigationDelegate = self;
     NSViewController *controller = [NSViewController new];
-    controller.view = _content;
+    controller.view = [[NSView alloc] initWithFrame:_content.frame];
+    _content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [controller.view addSubview:_content];
     _popover = [NSPopover new];
     _popover.behavior = NSPopoverBehaviorTransient;
     _popover.contentViewController = controller;
@@ -44,6 +47,7 @@
         [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding]];
     [self.owner evaluateJavaScript:event completionHandler:nil];
     if ([action isKindOfClass:NSDictionary.class] && [action[@"keepOpen"] boolValue]) return;
+    [self endTransition];
     self.profileSize = NSZeroSize;
     self.session = 0;
     self.payload = nil;
@@ -51,27 +55,79 @@
     if (self.popover.shown) [self.popover close];
 }
 
+// Attaching to a new AppKit window can replace WebKit's compositing layer.
+// Check again on screen, without delaying the popover animation.
+- (void)popoverDidShow:(NSNotification *)notification {
+    NSString *request = self.payload;
+    if (!request || self.transition) return;
+    [self.content setNeedsDisplay:YES];
+    TBWaitForPaint(self.content, ^(BOOL painted) {
+        if (!painted && self.payload == request && !self.transition && self.popover.shown)
+            [self finish:@"fallback"];
+    });
+}
+
 - (void)popoverDidClose:(NSNotification *)notification {
     if (!self.popover.shown) [self finish:@"close"];
 }
 
+- (void)endTransition {
+    [self.transition removeFromSuperview];
+    self.transition = nil;
+    self.content.alphaValue = 1;
+    self.content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+}
+
+// Freeze the current page while the same web view lays out the destination at
+// its final width. The cover also identifies callbacks from a cancelled switch.
+- (void)switchProfilePage:(BOOL)notifications {
+    if (self.transition || notifications == (self.profileSize.width > 0)) return;
+    NSView *host = self.popover.contentViewController.view;
+    NSImageView *cover = [[NSImageView alloc] initWithFrame:host.bounds];
+    self.transition = cover;
+    NSSize previous = self.popover.contentSize;
+    NSSize target = notifications ? NSMakeSize(570, 460) : self.profileSize;
+    BOOL dark = [self.popover.appearance.name isEqualToString:NSAppearanceNameDarkAqua];
+    NSString *script = notifications
+        ? [NSString stringWithFormat:@"window.renderMenu({kind:'notifications',fromProfile:true},%@)", dark ? @"true" : @"false"]
+        : self.payload;
+    TBSnapshot(self.content, nil, ^(NSImage *image) {
+        if (self.transition != cover) return;
+        if (!image || !TBHasContent(image)) { [self finish:@"fallback"]; return; }
+        cover.image = image;
+        [host addSubview:cover];
+        self.content.alphaValue = 0;
+        self.content.autoresizingMask = NSViewNotSizable;
+        [self.content setFrameSize:target];
+        [self.content evaluateJavaScript:script completionHandler:^(id height, NSError *renderError) {
+            if (self.transition != cover) return;
+            if (renderError || ![height isKindOfClass:NSNumber.class] || [height doubleValue] <= 0) {
+                [self finish:@"fallback"];
+                return;
+            }
+            TBWaitForPaint(self.content, ^(BOOL painted) {
+                if (self.transition != cover) return;
+                if (!painted) { [self finish:@"fallback"]; return; }
+                self.profileSize = notifications ? previous : NSZeroSize;
+                self.popover.contentSize = target;
+                [host setFrameSize:target];
+                self.content.frame = host.bounds;
+                [self endTransition];
+                if (!notifications) [self.content evaluateJavaScript:
+                    @"document.querySelector('.profile-menu-bell')?.focus();void 0" completionHandler:nil];
+            });
+        }];
+    });
+}
+
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
     if (!self.popover.shown || !message.frameInfo.mainFrame) return;
-    // The bell lives in a 320pt popover. Resize that same native surface
-    // so the 570pt notification panel can never be clipped by its parent.
     if (self.profile && [message.body isEqual:@"notifications"]) {
-        if (self.profileSize.width) return;
-        self.profileSize = self.popover.contentSize;
-        BOOL dark = [self.popover.appearance.name isEqualToString:NSAppearanceNameDarkAqua];
-        NSString *script = [NSString stringWithFormat:@"window.renderMenu({kind:'notifications',fromProfile:true},%@)", dark ? @"true" : @"false"];
-        [self.content evaluateJavaScript:script completionHandler:nil];
-        self.popover.contentSize = NSMakeSize(570,460);
+        [self switchProfilePage:YES];
         return;
     }
     if (self.profileSize.width && [message.body isEqual:@"escape"]) {
-        self.popover.contentSize = self.profileSize;
-        self.profileSize = NSZeroSize;
-        [self.content evaluateJavaScript:[self.payload stringByAppendingString:@"; document.querySelector('.profile-menu-bell')?.focus();void 0"] completionHandler:nil];
+        [self switchProfilePage:NO];
         return;
     }
     if ([message.body isKindOfClass:NSDictionary.class] &&
@@ -103,10 +159,11 @@
         NSRect rect = [window convertRectToScreen:[self.owner convertRect:self.anchor toView:nil]];
         CGFloat room = MAX(NSMinY(rect)-NSMinY(screen), NSMaxY(screen)-NSMaxY(rect)) - 36;
         self.popover.contentSize = NSMakeSize(self.content.frame.size.width, MIN([height doubleValue], MAX(120,room)));
+        [self.popover.contentViewController.view setFrameSize:self.popover.contentSize];
         [self.content setFrameSize:self.popover.contentSize];
         // A detached menu may still have the empty warm-up frame after layout.
         // Only a successful paint may reveal it. Fall back on timeout or error.
-        TBWaitForPaint(self.content, 1000, ^(BOOL painted) {
+        TBWaitForPaint(self.content, ^(BOOL painted) {
             if (self.session != session || self.payload != request) return;
             if (!painted || self.owner.window != window || !window.visible) {
                 [self finish:@"fallback"];
@@ -121,7 +178,7 @@
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
     self.ready = YES;
     if (self.session) [self present];
-    else TBWhenPainted(webView, nil);
+    else TBWaitForPaint(webView, nil);
 }
 
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {

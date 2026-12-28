@@ -180,7 +180,7 @@ static NSColor *buttonColor(NSArray<NSNumber *> *rgba) {
 - (void)webView:(WKWebView *)web didFinishNavigation:(WKNavigation *)navigation {
     self.ready = YES;
     if (!self.completion) {
-        if (preparedSheet == self) TBWhenPainted(web, nil);
+        if (preparedSheet == self) TBWaitForPaint(web, nil);
         return;
     }
     BOOL useGlass = NO;
@@ -193,6 +193,10 @@ static NSColor *buttonColor(NSArray<NSNumber *> *rgba) {
             return;
         }
         CGFloat width = [size[@"width"] doubleValue], height = [size[@"height"] doubleValue];
+        if (!(width > 0 && height > 0)) {
+            [self finish:nil index:-1];
+            return;
+        }
         // Glass casts its own shadow. Leave room on all sides so the sheet
         // bounds don't clip it to the four corners or add a second outline.
         CGFloat margin = useGlass ? 48 : 0;
@@ -231,9 +235,9 @@ static NSColor *buttonColor(NSArray<NSNumber *> *rgba) {
             }
             return event;
         }];
-        TBWhenPainted(web, ^{
+        TBWaitForPaint(web, ^(BOOL painted) {
             if (!self.completion) return;
-            if (!self.owner.visible || self.owner.attachedSheet) {
+            if (!painted || !self.owner.visible || self.owner.attachedSheet) {
                 [self finish:nil index:-1];
                 return;
             }

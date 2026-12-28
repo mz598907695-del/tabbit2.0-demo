@@ -1,8 +1,9 @@
+import {SiteIcon, useWebTabs} from './WebPage';
 import TaskTabMotion from './TaskTabMotion';
 import { useSpaceTabs } from './SpaceContext';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BrowserTabList } from './BrowserMenus';
-import { IconFont, TabFavicon } from './BrowserIcons';
+import { IconFont } from './BrowserIcons';
 import { SpaceContainer } from './SpaceMenu';
 import { BRAND_GROUP_ID, GROUP_DIVIDER_SPACE, INTERNAL_TAB_EVENT, isAgentTab, internalTabTitle, isTabGroup, type DemoGroup } from './tabs-data';
 
@@ -49,6 +50,7 @@ export function HorizontalTabPreview({ spaceId, selectedTab }: Pick<HorizontalTa
 
 function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }: Omit<HorizontalTabsProps, "onSpace"> & { active: boolean }) {
   const { SPACE_TABS, spaceTabLayouts, initialSpaceTabs, saveLayout } = useSpaceTabs();
+  const websites = useWebTabs(spaceId);
   const seed = SPACE_TABS[spaceId];
   const [tabs, setTabs] = useState(() => spaceTabLayouts.get(spaceId)?.tabs ?? initialSpaceTabs(spaceId));
   const [tabGroups, setTabGroups] = useState(() => spaceTabLayouts.get(spaceId)?.groups ?? seed.groups);
@@ -71,7 +73,7 @@ function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }:
   const brandTabs = useMemo(() => Object.values(tabGroups).flatMap((group) => group.tabs), [tabGroups]);
   const updateGroup = (id: string, update: (group: DemoGroup) => DemoGroup) => setTabGroups((current) => ({ ...current, [id]: update(current[id]) }));
   const tabTitles = useRef<Record<string, string>>(Object.fromEntries([...Object.values(seed.groups).flatMap((group) => group.tabs), ...seed.loose].map((tab) => [tab.id, tab.title])));
-  const titleFor = (id: string) => internalTabTitle(id) ?? tabTitles.current[id] ?? "New Tab";
+  const titleFor = (id: string) => websites.visible(id)?.title ?? internalTabTitle(id) ?? tabTitles.current[id] ?? "New Tab";
   const [groupDropTarget, setGroupDropTarget] = useState(false);
   const [attachmentGroup, setAttachmentGroup] = useState<string | null>(null);
   const [groupAttachment, setGroupAttachment] = useState({ left: 0, right: 0 });
@@ -340,6 +342,7 @@ function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }:
     }
     const groupId = groupIds.find((groupId) => tabGroups[groupId].tabs.some((tab) => tab.id === id));
     if (groupId) {
+      websites.close(id);
       const children = tabGroups[groupId].tabs;
       const index = children.findIndex((tab) => tab.id === id);
       const remaining = children.filter((tab) => tab.id !== id);
@@ -359,6 +362,7 @@ function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }:
     setClosingTab(id);
   };
   const finishClose = (id: string) => {
+    websites.close(id);
     const index = normalTabs.indexOf(id);
     const remaining = tabs.filter((tab) => tab !== id);
     setTabs(remaining);
@@ -398,7 +402,7 @@ function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }:
       <div className="brand-group-tabs-inner">
         <span className="brand-group-divider" aria-hidden="true"/>
         {brandTabs.map((tab) => <div key={tab.id} data-group-tab={tab.id} style={{ width: widthForTab(tab.id), flexBasis: widthForTab(tab.id) }} data-dragging={draggedTab === tab.id || undefined} className={`horizontal-tab grouped-tab ${widthForTab(tab.id) < 96 ? "compact" : ""} ${widthForTab(tab.id) < 64 ? "dense" : ""} ${selectedTab === tab.id ? "active" : ""}`} role="tab" aria-label={tab.title} aria-selected={selectedTab === tab.id} tabIndex={0} onPointerDown={(event) => { event.stopPropagation(); startTabDrag(event, tab.id); }} onPointerUp={endTabDrag} onPointerCancel={endTabDrag} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } setSelectedTab(tab.id); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setSelectedTab(tab.id); } }}>
-          {isAgentTab(tab.id) && <TaskTabMotion/>}<span className="tab-content"><TabFavicon id={tab.id}/><span className="tab-title">{tab.title}</span></span>
+          {isAgentTab(tab.id) && <TaskTabMotion/>}<span className="tab-content"><SiteIcon id={tab.id} page={websites.visible(tab.id)}/><span className="tab-title">{websites.visible(tab.id)?.title ?? tab.title}</span></span>
           <button className="tab-close" aria-label={`关闭${tab.title}`} onClick={(event) => { event.stopPropagation(); closeTab(tab.id); }}><IconFont name="cha-x" className="tab-close-icon"/></button>
         </div>)}
       </div>
@@ -409,7 +413,7 @@ function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }:
     <div className="tab-strip" ref={stripRef} data-tauri-drag-region>
       <div className={`tab-viewport ${draggedTab ? "is-dragging" : ""} ${closingLayout ? "tab-layout-closing" : ""}`} role="tablist" aria-label="标签页" data-tauri-drag-region style={{ gap: tabGap, width: groupWidth + groupDragOffset + normalTabs.reduce((width, id) => width + widthForTab(id), 0) + outerGapCount * tabGap, "--tab-gap": `${tabGap}px` } as React.CSSProperties}>
       {tabs.map((id, index) => { if (isTabGroup(id)) return renderBrandGroup(id); const width = widthForTab(id); return <div key={id} data-tab-id={id} data-dragging={draggedTab === id || undefined} onPointerDown={(event) => startTabDrag(event, id)} onPointerUp={endTabDrag} onPointerCancel={endTabDrag} style={{ width }} title={`${titleFor(id)} · ${index + 1}`} className={`horizontal-tab new-tab ${selectedTab === id ? "active" : ""} ${width < 96 ? "compact" : ""} ${width < 64 ? "dense" : ""} ${enteringTabs.has(id) ? "tab-entering" : ""} ${closingTab === id ? "tab-closing" : ""}`} onAnimationEnd={(event) => { if (event.target !== event.currentTarget) return; if (event.animationName === "tab-close") finishClose(id); if (event.animationName === "tab-open") setEnteringTabs((current) => { const next = new Set(current); next.delete(id); return next; }); }} role="tab" aria-label={`${titleFor(id)} ${index + 1}`} aria-selected={selectedTab === id} tabIndex={0} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } setSelectedTab(id); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setSelectedTab(id); } }}>
-        {isAgentTab(id) && <TaskTabMotion/>}<span className="tab-content"><TabFavicon id={id}/><span className="tab-title">{titleFor(id)}</span></span>
+        {isAgentTab(id) && <TaskTabMotion/>}<span className="tab-content"><SiteIcon id={id} page={websites.visible(id)}/><span className="tab-title">{titleFor(id)}</span></span>
         <button className="tab-close" aria-label="关闭标签页" onClick={(event) => { event.stopPropagation(); closeTab(id); }}><IconFont name="cha-x" className="tab-close-icon"/></button>
       </div>})}
       </div>
@@ -417,6 +421,6 @@ function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }:
     </div><button ref={listAnchor} className="window-chevron" aria-label="所有标签页" aria-expanded={listOpen} onClick={() => setListOpen((open) => !open)}><IconFont name="jiantou-v-xiangxia"/></button>
     {active && listOpen && <BrowserTabList anchor={listAnchor.current} selectedTab={selectedTab}
       tabs={normalTabs.map(id => ({id, title:titleFor(id)}))} onSelect={setSelectedTab} onClose={() => setListOpen(false)}/>}
-    {dragPreview && <div className={`tab-drag-preview ${draggedTab && isTabGroup(draggedTab) ? "group-drag-preview" : ""}`} style={dragPreview} aria-hidden="true">{draggedTab && isTabGroup(draggedTab) ? <CollapsedBrandContent label={tabGroups[draggedTab].label} color={tabGroups[draggedTab].color}/> : <><TabFavicon id={draggedTab ?? ""}/><span>{titleFor(draggedTab ?? "")}</span></>}</div>}
+    {dragPreview && <div className={`tab-drag-preview ${draggedTab && isTabGroup(draggedTab) ? "group-drag-preview" : ""}`} style={dragPreview} aria-hidden="true">{draggedTab && isTabGroup(draggedTab) ? <CollapsedBrandContent label={tabGroups[draggedTab].label} color={tabGroups[draggedTab].color}/> : <><SiteIcon id={draggedTab ?? ""} page={websites.visible(draggedTab ?? "")}/><span>{titleFor(draggedTab ?? "")}</span></>}</div>}
   </>;
 }

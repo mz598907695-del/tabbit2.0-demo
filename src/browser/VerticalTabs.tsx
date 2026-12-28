@@ -1,7 +1,8 @@
+import {SiteIcon, useWebTabs} from './WebPage';
 import TaskTabMotion from './TaskTabMotion';
 import { useSpaceTabs } from './SpaceContext';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { IconFont, TabFavicon } from './BrowserIcons';
+import { IconFont } from './BrowserIcons';
 import { INTERNAL_TAB_EVENT, isAgentTab, internalTabTitle, isTabGroup, type DemoGroup } from './tabs-data';
 
 function groupLineColor(color:string) {
@@ -21,10 +22,11 @@ function groupLineColor(color:string) {
 
 export const VerticalTabPreview = memo(function VerticalTabPreview({ spaceId, activeTab }: {spaceId:number; activeTab:string}) {
   const { SPACE_TABS, spaceTabLayouts, initialSpaceTabs } = useSpaceTabs();
+  const websites = useWebTabs(spaceId);
   const seed = SPACE_TABS[spaceId];
   const layout = spaceTabLayouts.get(spaceId) ?? { tabs:initialSpaceTabs(spaceId), groups:seed.groups };
   const titles = Object.fromEntries([...seed.loose, ...Object.values(layout.groups).flatMap(group => group.tabs)].map(tab => [tab.id, tab.title]));
-  const row = (id:string) => <div key={id} className={`vertical-tab ${activeTab === id ? "active" : ""}`}>{isAgentTab(id) && <TaskTabMotion/>}<span className="tab-content"><TabFavicon id={id}/><span className="tab-title">{internalTabTitle(id) ?? titles[id] ?? "New Tab"}</span></span></div>;
+  const row = (id:string) => <div key={id} className={`vertical-tab ${activeTab === id ? "active" : ""}`}>{isAgentTab(id) && <TaskTabMotion/>}<span className="tab-content"><SiteIcon id={id} page={websites.visible(id)}/><span className="tab-title">{websites.visible(id)?.title ?? internalTabTitle(id) ?? titles[id] ?? "New Tab"}</span></span></div>;
   return <div className="vertical-tabs-region"><div className="vertical-tab-viewport"><div className="vertical-preview-list group-list">{layout.tabs.map(id => {
     if (!isTabGroup(id)) return row(id);
     const group = layout.groups[id];
@@ -38,6 +40,7 @@ export const VerticalTabPreview = memo(function VerticalTabPreview({ spaceId, ac
 
 export const VerticalSidebar = memo(function VerticalSidebar({ activeTab, onTab, spaceId, collapsed, active }: { activeTab:string; onTab:(spaceId:number,id:string)=>void; spaceId:number; collapsed:boolean; active:boolean }) {
   const { SPACE_TABS, spaceTabLayouts, initialSpaceTabs, saveLayout } = useSpaceTabs();
+  const websites = useWebTabs(spaceId);
   const seed = SPACE_TABS[spaceId];
   const [layouts, setLayouts] = useState(() => new Map<number, { tabs:string[]; groups:Record<string, DemoGroup> }>());
   const layout = layouts.get(spaceId) ?? spaceTabLayouts.get(spaceId) ?? { tabs:initialSpaceTabs(spaceId), groups:seed.groups };
@@ -123,7 +126,7 @@ export const VerticalSidebar = memo(function VerticalSidebar({ activeTab, onTab,
   }, [tabs, tabGroups, query, collapsed, activeTab]);
 
   const titles = useMemo(() => Object.fromEntries([...seed.loose, ...Object.values(tabGroups).flatMap(group => group.tabs)].map(tab => [tab.id, tab.title])), [seed, tabGroups]);
-  const titleFor = (id:string) => internalTabTitle(id) ?? titles[id] ?? "New Tab";
+  const titleFor = (id:string) => websites.visible(id)?.title ?? internalTabTitle(id) ?? titles[id] ?? "New Tab";
   useLayoutEffect(() => { saveLayout(spaceId, tabs, tabGroups); }, [tabs, tabGroups, spaceId]);
   function toggle(id:string) { setTabGroups(current => ({ ...current, [id]:{ ...current[id], expanded:!current[id].expanded } })); }
   const selectTab = (id:string) => onTab(spaceId, id);
@@ -154,6 +157,7 @@ export const VerticalSidebar = memo(function VerticalSidebar({ activeTab, onTab,
       if (first) { setTabGroups(current => ({ ...current, [id]:{ ...current[id], expanded:true } })); selectTab(first.id); }
       return;
     }
+    websites.close(id);
     const nextGroups = Object.fromEntries(Object.entries(tabGroups).map(([key, group]) => [key, { ...group, tabs:group.tabs.filter(tab => tab.id !== id) }]).filter(([, group]) => (group as DemoGroup).tabs.length)) as Record<string, DemoGroup>;
     const all = tabs.flatMap(key => isTabGroup(key) ? tabGroups[key]?.tabs.map(tab => tab.id) ?? [] : [key]);
     const remaining = tabs.filter(key => key !== id && (!isTabGroup(key) || nextGroups[key]));
@@ -179,7 +183,7 @@ export const VerticalSidebar = memo(function VerticalSidebar({ activeTab, onTab,
   }, [active, activeTab, tabs, tabGroups, spaceId]);
   const matches = (id:string) => titleFor(id).toLowerCase().includes(query.trim().toLowerCase());
   const row = (id:string) => <div key={id} className={`vertical-tab ${activeTab === id ? "active" : ""}`} role="tab" aria-selected={activeTab === id} tabIndex={0} onClick={() => selectTab(id)} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); selectTab(id); } }}>
-    {isAgentTab(id) && <TaskTabMotion/>}<span className="tab-content"><TabFavicon id={id}/><span className="tab-title">{titleFor(id)}</span></span>
+    {isAgentTab(id) && <TaskTabMotion/>}<span className="tab-content"><SiteIcon id={id} page={websites.visible(id)}/><span className="tab-title">{titleFor(id)}</span></span>
     <button className="tab-close" aria-label={`关闭 ${titleFor(id)}`} onClick={event => { event.stopPropagation(); closeTab(id); }}><IconFont name="cha-x"/></button>
   </div>;
   return <aside className="vertical-sidebar" data-tauri-drag-region inert={collapsed} aria-hidden={collapsed || undefined}>

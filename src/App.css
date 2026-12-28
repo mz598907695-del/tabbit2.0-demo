@@ -199,6 +199,15 @@ html[data-window-fill-mode="wallpaper"] .window-theme-fill { background:var(--wi
 .horizontal-tab:not(.active):hover .tab-close { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
 .tab-content { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
 .tab-icon { width: 16px; height: 16px; flex: 0 0 16px; object-fit: contain; }
+.website-favicon { display:grid; place-items:center; }
+.website-favicon img { width:16px; height:16px; object-fit:contain; }
+.favicon-loading {
+  width:14px; height:14px; box-sizing:border-box; border-radius:50%;
+  color:var(--workspace-favicon); border:1.5px solid currentColor; border-right-color:transparent;
+  animation:favicon-spin .85s linear infinite;
+}
+@keyframes favicon-spin { to { transform:rotate(1turn); } }
+@media (prefers-reduced-motion:reduce) { .favicon-loading { animation:none; } }
 html[data-mode="dark"] img[data-site="notion"] { content:url('/site-icons/notion-dark.png?v=dc4321136a70'); }
 html[data-mode="dark"] img[data-site="deepl"] { content:url('/site-icons/deepl-dark.png?v=08feb7b30603'); }
 html[data-mode="dark"] img[data-site="perplexity"] { content:url('/site-icons/perplexity-dark.png?v=2ba68460052b'); }
