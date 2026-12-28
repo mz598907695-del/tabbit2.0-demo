@@ -8,7 +8,7 @@ export const THEME_FILL_PALETTE_KEY = 'tabbit-theme-fill-palette-v1';
 export const THEME_FILL_PALETTE_EVENT = 'tabbit-theme-fill-palette-changed';
 export const THEME_FILL_PREVIEW_EVENT = 'tabbit-theme-fill-preview';
 export const FILL_CONTROLS_KEY = 'tabbit-window-fill-controls-v2';
-type FillControls = { opacity?:number; strength?:number;  };
+type FillControls = { opacity?:number; strength?:number; wallpaperOpacity?:number };
 
 // Existing global values are a read-only fallback for spaces without overrides.
 export function fillKey(key:string, spaceId?:string) {
@@ -19,14 +19,14 @@ export function readFillControls(spaceId?:string):FillControls {
   try {
     const saved = JSON.parse(localStorage.getItem(fillKey(FILL_CONTROLS_KEY, spaceId)) ?? localStorage.getItem(FILL_CONTROLS_KEY) ?? '{}');
     const controls:FillControls = {};
-    for (const key of ['opacity','strength'] as const) {
+    for (const key of ['opacity','strength','wallpaperOpacity'] as const) {
       if (typeof saved?.[key] === 'number' && Number.isFinite(saved[key])) controls[key] = Math.max(0,Math.min(100,saved[key]));
     }
     return controls;
   } catch { return {}; }
 }
 
-function saveFillControl(key:'opacity' | 'strength', value:number, spaceId?:string) {
+function saveFillControl(key:keyof FillControls, value:number, spaceId?:string) {
   const controls = readFillControls(spaceId);
   controls[key] = Math.max(0,Math.min(100,value));
   localStorage.setItem(fillKey(FILL_CONTROLS_KEY, spaceId), JSON.stringify(controls));
@@ -86,6 +86,16 @@ export function computeMergedGradient(source:string, mode:FillMode, strength=100
 export function resolveMergedGradient(color:string, mode:FillMode, palette:FillPalette, spaceId?:string) {
   const preset=spaceColors.find(item=>item.tintColor===color.toLowerCase());
   return computeMergedGradient(preset?palette[preset.name][mode].color:color,mode,resolveFillStrength(spaceId));
+}
+
+export const DEFAULT_WALLPAPER_OPACITY = 100;
+
+export function resolveWallpaperOpacity(spaceId?:string) {
+  return readFillControls(spaceId).wallpaperOpacity ?? DEFAULT_WALLPAPER_OPACITY;
+}
+
+export function updateWallpaperOpacity(value:number, spaceId:string) {
+  saveFillControl('wallpaperOpacity', value, spaceId);
 }
 
 export function resolveFillStrength(spaceId?:string):number {

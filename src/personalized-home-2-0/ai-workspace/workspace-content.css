@@ -1,6 +1,42 @@
 @scope (.personalized-home) {
 .aiw-content { --aiw-content-soft: color-mix(in srgb,var(--text) 3%,var(--surface)); --aiw-content-hover: color-mix(in srgb,var(--text) 5%,var(--surface)); box-sizing:border-box; width:100%; max-width:1280px; min-width:0; margin:0 auto; padding:40px; color: var(--text); font-size: 14px; line-height: 1.5; }
 :scope:not([data-theme="dark"]) .aiw-content { --text:#111925; --aiwp-heading-color:#000; --muted:rgb(17 25 37 / 65%); --border:rgb(17 25 37 / 10%); --aiw-content-soft:rgb(17 25 37 / 3%); --aiw-content-hover:rgb(17 25 37 / 5%); }
+/* Web management pages measure gutters against the available pane. */
+.aiw-content-mount { container-type:inline-size; }
+.aiw-content:is(.aiw-content-tasks,.aiw-content-shares,.aiw-content-files,.aiw-content-skills,.aiw-content-usage) {
+  --aiw-content-gutter:clamp(16px,8cqw - 40px,40px);
+  --aiw-content-limit:960px;
+  padding-top:var(--aiw-topbar-height,48px);
+  font-family:"PingFang SC",sans-serif;
+}
+.aiw-content:is(.aiw-content-tasks,.aiw-content-shares,.aiw-content-files,.aiw-content-usage) {
+  width:calc(100% - 2 * var(--aiw-content-gutter));
+  max-width:var(--aiw-content-limit);
+  padding-inline:0;
+}
+.aiw-content:is(.aiw-content-tasks,.aiw-content-shares,.aiw-content-files) > .aiw-content-primary:not([hidden]) {
+  display:flex; flex-direction:column; height:100%; min-height:0; gap:16px;
+}
+.aiw-content:is(.aiw-content-tasks,.aiw-content-shares,.aiw-content-files):not(:has(.aiw-content-primary[hidden])) {
+  height:100%; padding-bottom:0;
+}
+.aiw-content:is(.aiw-content-tasks,.aiw-content-shares,.aiw-content-files) .aiw-content-browser {
+  flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 12px 40px; margin-inline:-12px;
+  scrollbar-width:thin;
+}
+.aiw-content:is(.aiw-content-tasks,.aiw-content-shares,.aiw-content-files) .aiw-content-results { container-type:inline-size; }
+.aiw-content :is(.aiwf-card,.aiws-cards:not(.is-list) .aiws-card,.aiws-official-card) {
+  border:0; background:#fff; box-shadow:inset 0 0 0 .5px rgb(0 0 0 / 10%);
+  transition:box-shadow 150ms ease,translate 160ms ease-out;
+}
+:scope[data-theme="dark"] .aiw-content :is(.aiwf-card,.aiws-cards:not(.is-list) .aiws-card,.aiws-official-card) {
+  background:rgb(255 255 255 / 5%); box-shadow:none;
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  .aiw-content :is(.aiwf-card,.aiws-cards:not(.is-list) .aiws-card,.aiws-official-card):hover {
+    translate:0 -2px; box-shadow:0 2px 6px rgb(0 0 0 / 4%),inset 0 0 0 .5px rgb(0 0 0 / 10%);
+  }
+}
 .aiw-content *, .aiw-content-dialog * { box-sizing: border-box; }
 /* Carry the available page height through the module wrapper so empty states
    can center in the results area below the header and filters. */
@@ -230,6 +266,69 @@
 @container workspace-results (max-width:600px) {
   .aiw-content-shares .aiw-content-list .aiw-content-item { gap:12px; }
   .aiw-content-shares .aiw-content-list .aiw-item-footer { margin-left:48px; flex:1; grid-template-columns:1fr 88px; gap:16px; }
+}
+
+}
+@scope (.personalized-home) {
+:is(.aiw-content,.aiw-conversation) {
+  --newtab-theme-color:var(--composer-send-fill,#ff8928);
+  --workspace-primary:#000; --workspace-title:#000; --workspace-secondary:rgb(0 0 0 / 85%);
+  --workspace-tertiary:rgb(0 0 0 / 65%); --workspace-quaternary:rgb(0 0 0 / 45%); --workspace-hover:var(--color-fill-a3);
+}
+:scope[data-theme=dark] :is(.aiw-content,.aiw-conversation) {
+  --workspace-primary:rgb(255 255 255 / 90%); --workspace-title:white; --workspace-secondary:rgb(255 255 255 / 75%);
+  --workspace-tertiary:rgb(255 255 255 / 60%); --workspace-quaternary:rgb(255 255 255 / 45%);
+}
+:scope:has(.home[data-surface-theme-kind="default"]) :is(.aiw-content,.aiw-conversation) {
+  --newtab-theme-color:var(--workspace-title);
+  --workspace-on-accent:var(--nine-color-text-on-neutral);
+}
+.aiw-content .aiws-enable-switch[aria-checked=true] > span { background:var(--workspace-on-accent,white); }
+.aiw-content .aiwp-heading .aiwp-primary { border-radius:999px; padding:4px 12px 4px 10px; gap:6px; color:var(--workspace-on-accent,white); background:var(--newtab-theme-color); }
+.aiw-content .aiw-management-grid article { background:white; box-shadow:inset 0 0 0 .5px rgb(0 0 0 / 10%); }
+:scope[data-theme=dark] .aiw-content .aiw-management-grid article { background:rgb(255 255 255 / 5%); box-shadow:none; }
+@supports (corner-shape:superellipse(1.5)) {
+  .aiw-content :is(article,.aiws-banner,.aiwf-card,.aiwf-card-preview,.aiwt-icon,.aiwsh-icon,.aiwu-card,.aiwu-membership-card,.aiws-connector-image,.aiw-item-main),
+  .aiw-content :is(article,.aiwf-card-preview,.aiwu-card)::after,
+  .aiw-content .aiwf-table td { corner-shape:superellipse(1.5); }
+}
+}
+
+@scope (.personalized-home) {
+/* 对齐「自定义 Tabbit」面板的毛玻璃效果开关。 */
+.aiw-content .aiws-enable-switch {
+  position:relative; display:inline-flex; pointer-events:auto;
+  flex: 0 0 1.75rem;
+  width: 1.75rem;
+  height: 1.125rem;
+  padding: 0;
+  border: 0;
+  border-radius: 1.25rem;
+  background: rgb(0 0 0 / 10%);
+  box-shadow: none;
+  transition: background-color 160ms ease;
+}
+
+.aiw-content .aiws-enable-switch > span {
+  pointer-events:none; border-radius:50%;
+  position: absolute;
+  top: 0.125rem;
+  inset-inline-start: 0.125rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  background: #fff;
+  box-shadow: 0 0.0625rem 0.125rem rgb(0 0 0 / 12%);
+  transition: inset-inline-start 160ms ease;
+}
+
+:scope[data-theme=dark] .aiw-content .aiws-enable-switch[aria-checked='false'] { background: rgb(255 255 255 / 12%); }
+.aiw-content .aiws-enable-switch[aria-checked='true'] { background: var(--newtab-theme-color); }
+.aiw-content .aiws-enable-switch[aria-checked='true'] > span { inset-inline-start: 0.75rem; }
+
+.aiw-content .aiws-enable-switch:focus-visible { outline: 0.125rem solid var(--newtab-theme-color); outline-offset: 0.125rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aiw-content .aiws-enable-switch, .aiw-content .aiws-enable-switch > span { transition: none; }
 }
 
 }

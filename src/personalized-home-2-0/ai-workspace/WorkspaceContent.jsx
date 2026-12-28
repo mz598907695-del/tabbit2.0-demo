@@ -21,7 +21,7 @@ import { getWorkspaceItems, outputCollection, updateWorkspaceOutput } from './wo
 
 const ICONS = { chats: MessageCircle, files: Folder, skills: Lightbulb, tasks: CalendarClock, assets: LayoutDashboard, bookmarks: Bookmark, shares: Share2, usage: Gauge, notifications: Bell };
 const FILE_ICONS = { doc: FileText, image: FileImage, table: Table2, web: Globe, other: Code2 };
-const GRID_PAGES = new Set(['files', 'skills', 'assets', 'tasks']);
+const GRID_PAGES = new Set(['files', 'skills', 'assets', 'tasks', 'shares']);
 const DEFAULT_UI = { query: '', filter: 'all', kind: 'all', sort: 'recent', view: 'grid' };
 const id = prefix => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 function IconBadge({ icon: Icon = File, tone = '' }) { return <span className={`aiw-content-icon ${tone}`}><Icon size={20} strokeWidth={1.6} /></span>; }
@@ -117,8 +117,9 @@ export default function WorkspaceContent({ wallpaper, active = true, page = 'cha
   const inlinePreview = variant === 7 && previewRoom && !['usage', 'skills'].includes(page)
     && !(page === 'files' && pageUI[page]?.filter === 'card');
   const module = MODULES.find(item => item.id === page) || MODULES[0];
-  const ui = { ...DEFAULT_UI, view: page === 'tasks' ? 'list' : 'grid', filter: page === 'usage' ? 'membership' : 'all', ...pageUI[page] };
-  const setUI = patch => setPageUI(previous => ({ ...previous, [page]: { ...DEFAULT_UI, view: page === 'tasks' ? 'list' : 'grid', ...previous[page], ...patch } }));
+  const defaults = { ...DEFAULT_UI, view: ['tasks','shares'].includes(page) ? 'list' : 'grid', sort: page==='tasks'?'default':'recent', filter: page === 'usage' ? 'membership' : 'all' };
+  const ui = { ...defaults, ...pageUI[page] };
+  const setUI = patch => setPageUI(previous => ({ ...previous, [page]: { ...defaults, ...previous[page], ...patch } }));
   const items = useMemo(() => page === 'skills' ? getSkillCatalogue(data.skills) : getWorkspaceItems(data, page), [data, page]);
   useEffect(() => { if (!active) { setSkillEditor(null); setPublicDetail(null); setPublicError(''); setDetail(null); setCreate(false); setPlans(false); setShareItem(null); } }, [active]);
   useEffect(() => {
@@ -135,10 +136,14 @@ export default function WorkspaceContent({ wallpaper, active = true, page = 'cha
     const found = items.find(item => initialFilter === `detail:${item.id}` || initialFilter === item.title);
     if (found) { setDetail(found.id); if (page === 'notifications' && found.unread) setData(previous => ({ ...previous, notifications: previous.notifications.map(item => item.id === found.id ? { ...item, unread: false } : item) })); return; }
     const tab = (PAGE_TABS[page] || []).find(([value, label]) => value === initialFilter || label === initialFilter);
-    if (tab) setPageUI(previous => ({ ...previous, [page]: { ...DEFAULT_UI, view: page === 'tasks' ? 'list' : 'grid', ...previous[page], filter: tab[0], ...(page === 'skills' ? { skillScope: ['official', 'installed', 'custom'].includes(tab[0]) ? 'mine' : 'discover', skillMine: tab[0] === 'custom' ? 'custom' : 'installed' } : {}) } }));
+    if (tab) setPageUI(previous => ({ ...previous, [page]: { ...defaults, ...previous[page], filter: tab[0], ...(page==='files'?{outputs:['card','board','theme'].includes(tab[0])}:{}), ...(page === 'skills' ? { skillScope: ['official', 'installed', 'custom'].includes(tab[0]) ? 'mine' : 'discover', skillMine: tab[0], skillCategory:'all' } : {}) } }));
   }, [page, initialFilter, navigationKey]);
   useEffect(() => { onFilterChange?.(ui.filter); }, [ui.filter, page, onFilterChange]);
-  const filtered = useMemo(() => filterWorkspaceItems(items, ui), [items, ui.query, ui.filter, ui.kind, ui.sort]);
+  const filtered = useMemo(() => {
+    if(page!=='files') return filterWorkspaceItems(items,ui);
+    const visible=items.filter(item=>['board','card','theme'].includes(item.type)===Boolean(ui.outputs));
+    return filterWorkspaceItems(visible,ui);
+  },[items,page,ui.outputs,ui.query,ui.filter,ui.kind,ui.sort]);
   const selected = items.find(item => item.id === detail);
   const publicOwner = publicDetail && items.find(item => item.type === 'custom' && item.publication?.status === 'published' && item.id === (publicDetail.sourceId || publicDetail.id) && item.publication?.publicationId === (publicDetail.publicationId || publicDetail.publication?.publicationId));
   useEffect(() => {
@@ -210,7 +215,7 @@ export default function WorkspaceContent({ wallpaper, active = true, page = 'cha
     if (page === 'chats') { onNewChat?.(); return; }
     if (page === 'usage') { setPlans(true); return; }
     if (page === 'notifications') { setData(previous => ({ ...previous, notifications: previous.notifications.map(item => ({ ...item, unread: false })) })); setNotice('所有通知已标为已读'); return; }
-    setCreate(page === 'files' && ui.filter !== 'all' ? ui.filter : true);
+    setCreate(page==='files' && ui.outputs ? (ui.filter==='card'?'card':'board') : true);
   }
   function saveCreated(form) {
     const collection = page === 'files' ? outputCollection(form.type) : page;
@@ -220,7 +225,7 @@ export default function WorkspaceContent({ wallpaper, active = true, page = 'cha
     if (page === 'tasks') Object.assign(base, { type: 'active', schedule: `${form.type === 'weekly' ? '每周五' : '每天'} ${form.time}`, lastRun: '尚未运行', date: `下一次 ${form.time}` });
     if (page === 'bookmarks') Object.assign(base, { url: form.url, domain: new URL(form.url).hostname });
     if (page === 'shares') Object.assign(base, { enabled: true, views: 0 });
-    setData(previous => ({ ...previous, [collection]: [base, ...previous[collection]] })); setCreate(false); setUI({ filter: page === 'files' ? form.type : 'all', query: '', kind: 'all', ...(page === 'skills' ? { skillScope: 'mine', skillMine: 'custom' } : {}) }); setNotice(`已添加「${form.name}」`);
+    setData(previous => ({ ...previous, [collection]: [base, ...previous[collection]] })); setCreate(false); setUI({ filter: page === 'files' ? form.type : 'all', ...(page==='files'?{outputs:collection==='assets'}:{}), query: '', kind: 'all', ...(page === 'skills' ? { skillScope: 'mine', skillMine: 'custom' } : {}) }); setNotice(`已添加「${form.name}」`);
   }
   const grid = GRID_PAGES.has(page) && ui.view === 'grid';
   const countFor = filter => filter === 'all' ? items.length : filter === 'pinned' ? items.filter(item => item.pinned).length : items.filter(item => filter === 'installed' ? item.type === 'installed' || item.installed : item.type === filter).length;
@@ -230,13 +235,16 @@ export default function WorkspaceContent({ wallpaper, active = true, page = 'cha
     {publicError && <div className="aiw-empty" role="status"><h2>{publicError}</h2><button className="aiw-button" onClick={closeDetail}>返回妙招</button></div>}
     {cardDetail && <WorkspaceAICardDetail key={selected.id} item={selected} backLabel={ui.filter === 'card' ? '返回 AI 卡片' : '返回 AI 输出物'} onBack={closeDetail} chats={data.chats} onNavigate={onNavigate} onShare={setShareItem}/>}
     <div className="aiw-content-primary" hidden={Boolean(secondaryDetail)} inert={Boolean(secondaryDetail)}>
-    {page === 'skills' ? null : page === 'files' ? <WorkspaceFilesHeader ui={ui} setUI={setUI} onCreate={primaryAction} onRefresh={refreshOutputs}/> : <WorkspacePageHeader key={page} page={page} title={page === 'usage' ? '会员计划' : module.label} action={module.action} onAction={primaryAction} tabs={PAGE_TABS[page] || []} ui={ui} setUI={setUI} searchable={page !== 'usage'} hasViews={page !== 'tasks' && GRID_PAGES.has(page)} counts={page === 'tasks' ? Object.fromEntries(PAGE_TABS.tasks.map(([value]) => [value, countFor(value)])) : undefined}
+    {page === 'skills' ? null : page === 'files' ? <WorkspaceFilesHeader ui={ui} setUI={setUI} onCreate={primaryAction} onRefresh={refreshOutputs}/> : <WorkspacePageHeader key={page} page={page} title={page === 'usage' ? '会员计划' : module.label} action={module.action} onAction={primaryAction} tabs={PAGE_TABS[page] || []} ui={ui} setUI={setUI} searchable={!['usage','shares'].includes(page)} hasViews={GRID_PAGES.has(page)} counts={['tasks','shares'].includes(page) ? Object.fromEntries(PAGE_TABS[page].map(([value]) => [value, countFor(value)])) : undefined}
       secondaryActions={<>{page === 'assets' && <button className="aiwp-secondary" onClick={() => setCreate('card')}>上传 AI 卡片</button>}</>}
       filters={page === 'skills' && <select className="aiwp-kind-filter" aria-label="妙招类型" value={ui.kind} onChange={event => setUI({ kind: event.target.value })}><option value="all">所有类型</option><option value="prompt">提示词</option><option value="script">网页脚本</option><option value="task">任务</option></select>}
     />}
     {notice && <p className="aiw-inline-feedback" role="status"><Check size={14}/>{notice}<button aria-label="关闭提示" onClick={() => setNotice('')}><X size={13}/></button></p>}
     <div className="aiw-content-browser"><div className="aiw-content-results" id={page === 'files' ? undefined : `aiw-${page}-results`} role={['files','skills'].includes(page) ? undefined : 'tabpanel'} aria-labelledby={['files','skills'].includes(page) ? undefined : `aiw-${page}-tab-${ui.filter}`}>
-    {page === 'skills' ? <WorkspaceSkills active={active && !secondaryDetail} items={items} ui={ui} setUI={setUI} onCreate={primaryAction} onOpen={openDetail} onUpdate={updateItem} authorFilter={authorFilter} onAuthor={showAuthor} onClearAuthor={() => { setAuthorFilter(null); setUI({query:"",kind:"all"}); }}/> : page === 'files' ? <WorkspaceFiles items={filtered} ui={ui} onOpen={openDetail} selectedId={inlinePreview ? detail : null} chats={data.chats} onNavigate={onNavigate} onNotice={setNotice} onShare={setShareItem} onCreate={primaryAction}/> : page === 'tasks' ? <WorkspaceTasks items={filtered} query={ui.query} onOpen={openDetail} onUpdate={updateItem}/> : page === 'shares' ? <WorkspaceShares items={filtered} query={ui.query} onOpen={openDetail} onUpdate={updateItem}/> : page === 'usage' ? <WorkspaceUsage wallpaper={wallpaper} filter={ui.filter} onNavigate={onNavigate} onPlans={() => setPlans(true)} onPurchaseCoupons={() => setPlans('coupons')} onUsageRecords={() => setPlans('records')}/> : <>
+    {page === 'skills' ? <WorkspaceSkills active={active && !secondaryDetail} items={items} ui={ui} setUI={setUI} onCreate={primaryAction} onOpen={openDetail} onUpdate={updateItem} authorFilter={authorFilter} onAuthor={showAuthor} onClearAuthor={() => { setAuthorFilter(null); setUI({query:"",kind:"all"}); }}/> : page === 'files' ? <WorkspaceFiles items={filtered} ui={ui} onOpen={openDetail} selectedId={inlinePreview ? detail : null} chats={data.chats} onNavigate={onNavigate} onNotice={setNotice} onShare={setShareItem} onCreate={primaryAction}/> : page === 'tasks' ? <WorkspaceTasks grid={grid} items={filtered} query={ui.query} onOpen={openDetail} onUpdate={updateItem}/> : page === 'shares' ? <WorkspaceShares grid={grid} onNotice={setNotice} onDelete={item=>{
+        setData(prev=>({...prev,shares:prev.shares.filter(row=>row.id!==item.id)}));
+        setNotice('分享已删除');
+      }} items={filtered} query={ui.query} onOpen={openDetail} onUpdate={updateItem}/> : page === 'usage' ? <WorkspaceUsage wallpaper={wallpaper} filter={ui.filter} onNavigate={onNavigate} onPlans={() => setPlans(true)} onPurchaseCoupons={() => setPlans('coupons')} onUsageRecords={() => setPlans('records')}/> : <>
       {ui.query && <p className="aiw-results-label" role="status">找到 {filtered.length} 项相关内容</p>}
       {!filtered.length ? <EmptyState icon={ICONS[page]} title={ui.query ? '没有找到相关内容' : '这里还没有内容'} description={ui.query ? '换个关键词，或者切换分类试试。' : '从添加第一项内容开始。'} action={!ui.query && !['notifications'].includes(page) ? module.action : null} onAction={primaryAction}/> : <div className={`aiw-content-items ${grid ? 'aiw-content-grid' : 'aiw-content-list'}`}>
         {filtered.map(item => {

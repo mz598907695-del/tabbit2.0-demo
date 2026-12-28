@@ -1,7 +1,7 @@
 import { isVideoWallpaper, waitForWallpaperMedia } from './wallpaper-video.js';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SPACE_GESTURE_EVENT } from '../../spaceTransition';
-import { WINDOW_WALLPAPER_EVENT } from '../../windowWallpaper';
+import { WindowWallpaperContext } from '../../windowWallpaper';
 import { getBundledWallpaper } from './officialWallpapers';
 import { getThemeBackground, officialBackgrounds } from './appearance';
 import { useWallpaperSelectionTransition } from './useWallpaperSelectionTransition';
@@ -107,11 +107,11 @@ export function useSpaceWallpaperTransition(theme, wallpaper, wallpapers, appear
     return () => { cancelled = true; };
   }, [theme, wallpaper?.url, spaceId]);
 
+  // Publish the initial scene even when the saved wallpaper is ready on first mount.
+  const setWindowWallpaper = useContext(WindowWallpaperContext);
   useLayoutEffect(() => {
-    window.dispatchEvent(new CustomEvent(WINDOW_WALLPAPER_EVENT, {
-      detail:{ wallpaper:wallpaper ? { ...wallpaper, blurred } : null, transition:backgroundTransition },
-    }));
-  }, [wallpaper, blurred, backgroundTransition]);
+    setWindowWallpaper?.({ wallpaper:wallpaper ? { ...wallpaper, blurred } : null, transition:backgroundTransition });
+  }, [setWindowWallpaper, wallpaper, blurred, backgroundTransition]);
 
   useEffect(() => {
     // Warm saved space images before the first swipe, including local uploads.

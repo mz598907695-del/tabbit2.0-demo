@@ -91,8 +91,8 @@ export function BrowserTabList({ anchor, tabs, selectedTab, onSelect, onClose }:
   anchor: HTMLElement | null; tabs: {id:string; title:string}[]; selectedTab:string;
   onSelect:(id:string)=>void; onClose:()=>void;
 }) {
-  const icon = anchor?.closest('.space-tab-layer')?.querySelector('.new-tab-page-icon');
-  const data: MenuData = {kind:'tabs', tabs, selectedTab, iconColor:icon ? getComputedStyle(icon).backgroundColor : ''};
+  const iconColor = getComputedStyle(document.documentElement).getPropertyValue('--workspace-favicon').trim();
+  const data: MenuData = {kind:'tabs', tabs, selectedTab, iconColor};
   const select = (action:MenuAction) => {
     if (typeof action === 'number' && tabs[action]) onSelect(tabs[action].id);
   };

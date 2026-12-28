@@ -1,6 +1,7 @@
+import BookmarkColumnResize from './BookmarkColumnResize';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownUp, ArrowUpRight, PanelTop, Check, ChevronRight, Copy, Download, Ellipsis, Folder, FolderPlus, ListFilter, List, Pencil, Plus, Search, Trash2, Undo2, X } from '../../icons';
-import { FoldVertical, UnfoldVertical, Columns3, CornerUpLeft, FolderInput, Import, Scissors } from 'lucide-react';
+import { ArrowDownUp, ArrowUpRight, PanelTop, Check, Copy, Download, Folder, FolderPlus, ListFilter, Pencil, Plus, Trash2, Undo2, X } from '../../icons';
+import { FoldVertical, UnfoldVertical, CornerUpLeft, FolderInput, Scissors } from 'lucide-react';
 import BookmarkMenu from './BookmarkMenu';
 import BookmarkBarPreview from './BookmarkBarPreview';
 import BookmarkTree from './BookmarkTree';
@@ -9,7 +10,7 @@ import BookmarkRow from './BookmarkRow';
 import BookmarkColumns from './BookmarkColumns';
 import BookmarkBatchToolbar from './BookmarkBatchToolbar';
 import { bookmarkColumnGroups, bookmarkPresentation } from './bookmark-navigation';
-import SidebarToggleIcon from '../SidebarToggleIcon';
+import BookmarkGlyph from './BookmarkGlyph';
 import { BookmarkConfirmDialog, BookmarkEditDialog, BookmarkMoveDialog, BookmarkTextDialog } from './BookmarkDialogs';
 import useBookmarkLibrary from './useBookmarkLibrary';
 import useBookmarkGestures from './useBookmarkGestures';
@@ -238,7 +239,13 @@ export default function WorkspaceBookmarksPage({ embedded = false, active = true
       const controls = [...event.currentTarget.querySelectorAll('a[href],button:not(:disabled),input')].filter(node => node.getClientRects().length), first = controls[0], last = controls.at(-1);
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     }}>
-      <header className="bkm-sidebar-header">{embedded && <span className="bkm-icon bkm-home" aria-hidden="true"><img src="/personalized-home-2-0/asset/icons/tabbit-solid.svg" alt="" width="18" height="18" draggable="false"/></span>}{!embedded && <a className="bkm-icon bkm-home" href="./" aria-label="返回首页" title="返回首页"><img src="/personalized-home-2-0/asset/icons/tabbit-solid.svg" alt="" width="18" height="18" draggable="false"/></a>}<span className="bkm-sidebar-title">收藏</span><button className="bkm-icon" aria-label="收起目录" onClick={() => { setSidebarOpen(false); requestAnimationFrame(() => shellRef.current?.querySelector('[aria-label="展开目录"]')?.focus()); }}><SidebarToggleIcon size={18}/></button></header>
+      <header className="bkm-sidebar-header">
+        <a className="bkm-icon bkm-home" href="./" aria-label="返回首页" title="返回首页" onClick={event => {
+          if (!embedded) return;
+          event.preventDefault();
+          window.dispatchEvent(new CustomEvent('tabbit-open-ai-workspace', { detail: { page:'home' } }));
+        }}><BookmarkGlyph name="starFilled" size={18}/></a>
+        <span className="bkm-sidebar-title">收藏</span><button className="bkm-icon" aria-label="收起目录" onClick={() => { setSidebarOpen(false); requestAnimationFrame(() => shellRef.current?.querySelector('[aria-label="展开目录"]')?.focus()); }}><BookmarkGlyph name="collapse"/></button></header>
       <div className="bkm-tree-scroll">
         <BookmarkTree nodes={live} expanded={ui.expanded} location={location} counts={counts} onToggle={toggleFolder} onNavigate={navigate} onMenu={itemMenu} dragProps={dragProps} dropProps={dropProps}/>
       </div>
@@ -250,55 +257,57 @@ export default function WorkspaceBookmarksPage({ embedded = false, active = true
         onKeyDown={event => { if (event.key === 'Escape' && resize.current) { const width = resize.current.width; resize.current = null; setUI(previous => ({ ...previous, width })); } if (['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); setUI(previous => ({ ...previous, width: Math.max(224, Math.min(400, previous.width + (event.key === 'ArrowRight' ? 8 : -8))) })); } }}/>}</aside>
     <main className="bkm-main" aria-label="收藏管理" inert={compact && sidebarOpen ? true : undefined}>
       <header className="bkm-topbar">
-        {!sidebarOpen && <button className="bkm-icon" aria-label="展开目录" onClick={() => setSidebarOpen(true)}><SidebarToggleIcon size={18} expanded={false}/></button>}
+        {!sidebarOpen && <button className="bkm-icon" aria-label="展开目录" onClick={() => setSidebarOpen(true)}><BookmarkGlyph name="expand"/></button>}
         <nav className="bkm-breadcrumbs" aria-label="收藏路径">
           {path.length > 3 && <button aria-label="查看完整路径" onClick={event => showMenu(event, '上级文件夹', path.slice(0, -2).map(node => ({ label: node.title, icon: Folder, action: () => navigate(node.id) })))}>…</button>}
           {(path.length > 3 ? path.slice(-2) : path).map((node, index) => <span className="bkm-breadcrumb-part" key={node.id}>
-            {(index > 0 || path.length > 3) && <ChevronRight size={14}/>}
+            {(index > 0 || path.length > 3) && <BookmarkGlyph name="chevronRight" size={14}/>}
             {node.id === location ? <><h2 aria-current="page" title={node.title}>{node.title}</h2><span className="bkm-location-count">{rows.length} 项</span></> : <button title={node.title} onClick={() => navigate(node.id)} {...dropProps(node.id, 'breadcrumb')}>{node.title}</button>}
           </span>)}
           <BookmarkHelp/>
         </nav>
         <div className="bkm-topbar-actions" role="group" aria-label="收藏工具栏">
-          {searchOpen ? <div className="bkm-heading-search bkm-search"><Search size={16}/><input ref={searchRef} aria-label="搜索收藏" placeholder="搜索收藏、网址与备注" value={query} onChange={event => { setQuery(event.target.value); setSelection([]); }} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); closeSearch(); } }}/><button className="bkm-icon" aria-label={query ? '清空搜索' : '关闭搜索'} onClick={() => { if (query) { setQuery(''); searchRef.current?.focus(); } else closeSearch(); }}><X size={12}/></button></div>
-            : <button ref={searchToggleRef} className="bkm-icon" aria-label="搜索收藏" title="搜索收藏" onClick={() => setSearchOpen(true)}><Search size={17}/></button>}
+          {searchOpen ? <div className="bkm-heading-search bkm-search"><BookmarkGlyph name="search" size={16}/><input ref={searchRef} aria-label="搜索收藏" placeholder="搜索收藏、网址与备注" value={query} onChange={event => { setQuery(event.target.value); setSelection([]); }} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); closeSearch(); } }}/><button className="bkm-icon" aria-label={query ? '清空搜索' : '关闭搜索'} onClick={() => { if (query) { setQuery(''); searchRef.current?.focus(); } else closeSearch(); }}><BookmarkGlyph name="close" size={12}/></button></div>
+            : <button ref={searchToggleRef} className="bkm-icon" aria-label="搜索收藏" title="搜索收藏" onClick={() => setSearchOpen(true)}><BookmarkGlyph name="search" size={17}/></button>}
+          <span role="separator" className="bkm-tools-divider"/>
           <div className="bkm-view-switch" role="group" aria-label="显示方式">
-            <button className="bkm-icon" aria-label="列表视图" title="列表视图" aria-pressed={ui.view === 'list'} onClick={() => changeView('list')}><List size={18}/></button>
-            <button className="bkm-icon" aria-label="分栏视图" title="分栏视图" aria-pressed={ui.view === 'columns'} onClick={() => changeView('columns')}><Columns3 size={18}/></button>
+            <button className="bkm-icon" aria-label="列表视图" title="列表视图" aria-pressed={ui.view === 'list'} onClick={() => changeView('list')}><BookmarkGlyph name="list" size={16}/></button>
+            <button className="bkm-icon" aria-label="分栏视图" title="分栏视图" aria-pressed={ui.view === 'columns'} onClick={() => changeView('columns')}><BookmarkGlyph name="columns3" size={16}/></button>
           </div>
-          <button className="bkm-button bkm-new-folder" aria-label="新建文件夹" title="新建文件夹" onClick={() => createAction('folder')}><FolderPlus size={16}/><span>新建文件夹</span></button>
-          <button className="bkm-button bkm-transfer" aria-label="导入收藏" title="导入收藏" onClick={() => importRef.current.click()}><Import size={16}/><span>导入</span></button>
-          <button className="bkm-button bkm-transfer" aria-label="导出收藏" title="导出收藏" aria-haspopup="menu" onClick={exportMenu}><Download size={16}/><span>导出</span></button>
-          <button className={`bkm-icon${kind !== 'all' ? ' is-active' : ''}`} aria-label="收藏更多操作" title="更多操作" onClick={libraryMenu}><Ellipsis size={18}/></button>
+          <button className="bkm-button bkm-new-folder" aria-label="新建文件夹" title="新建文件夹" onClick={() => createAction('folder')}><BookmarkGlyph name="folderPlus" size={16}/><span>新建文件夹</span></button>
+          <button className="bkm-icon bkm-transfer" aria-label="导入收藏" title="导入收藏" onClick={() => importRef.current.click()}><BookmarkGlyph name="download" size={16}/></button>
+          <button className="bkm-icon bkm-transfer" aria-label="导出收藏" title="导出收藏" aria-haspopup="menu" onClick={exportMenu}><BookmarkGlyph name="shareUp" size={16}/></button>
+          <button className={`bkm-icon${kind !== 'all' ? ' is-active' : ''}`} aria-label="收藏更多操作" title="更多操作" onClick={libraryMenu}><BookmarkGlyph name="ellipsis" size={18}/></button>
         </div>
       </header>
       {storageError && <div className="bkm-storage-error" role="alert">{storageError}</div>}
       {(query || kind !== 'all') && <div className="bkm-search-summary"><span>{query ? `“${query}” · ${rows.length} 个结果${ui.view === 'columns' ? ' · 以列表展示' : ''}` : kind === 'folder' ? '仅显示文件夹' : '仅显示网页收藏'}</span>
-        {query && <button className="bkm-text-button" onClick={event => showMenu(event, '搜索范围', [{ label: '当前目录及子目录', checked: scope === 'current', action: () => { setScope('current'); setSelection([]); } }, { label: '所有目录', checked: scope === 'all', action: () => { setScope('all'); setSelection([]); } }])}>{scope === 'all' ? '所有目录' : '当前目录及子目录'}<ChevronRight size={12}/></button>}
+        {query && <button className="bkm-text-button" onClick={event => showMenu(event, '搜索范围', [{ label: '当前目录及子目录', checked: scope === 'current', action: () => { setScope('current'); setSelection([]); } }, { label: '所有目录', checked: scope === 'all', action: () => { setScope('all'); setSelection([]); } }])}>{scope === 'all' ? '所有目录' : '当前目录及子目录'}<BookmarkGlyph name="chevronRight" size={12}/></button>}
         <button className="bkm-text-button" onClick={() => { setQuery(''); setKind('all'); }}>清除筛选</button>
       </div>}
-      <div className={`bkm-list-scroll${isColumns ? ' is-columns' : ''}`} ref={listRef} tabIndex={0} aria-label="收藏内容列表" onContextMenu={backgroundMenu} {...(!isColumns ? marqueeHandlers : {})}>
+      <div className={`bkm-list-scroll${isColumns ? ' is-columns' : ''}`} ref={listRef} tabIndex={0}
+        onScroll={event => event.currentTarget.toggleAttribute('data-scrolled', event.currentTarget.scrollTop > 0)} aria-label="收藏内容列表" onContextMenu={backgroundMenu} {...(!isColumns ? marqueeHandlers : {})}>
         {isColumns ? <BookmarkColumns onToggleColumn={toggleColumn} groups={groups} selected={selected} selectedNodes={selectedNodes} counts={directCounts} clipboard={clipboard} rowProps={rowProps} marquee={marquee} dragging={dragging} marqueeHandlers={marqueeHandlers} createAction={createAction} openNode={openNode} onEdit={node => setDialog({ type: 'edit', node })}/>
           : <div className="bkm-list-content">
             <div role="grid" aria-label="收藏条目" aria-multiselectable="true">
               <div className="bkm-list-head" role="row">
                 <div role="gridcell"><input type="checkbox" aria-label={allSelected ? '取消全选' : '全选当前结果'} checked={allSelected} ref={element => { if (element) element.indeterminate = selection.length > 0 && !allSelected; }} disabled={!rows.length} onChange={toggleAll}/></div>
-                <span role="columnheader">名称</span><span role="columnheader">地址</span><span/>
+                <span role="columnheader">名称<BookmarkColumnResize list/></span><span role="columnheader">地址</span><span/>
               </div>
               <div role="rowgroup">{rows.map((node, index) => <BookmarkRow key={node.id} node={node} index={index} siblings={rows} count={directCounts[node.id] || 0} selected={selected.has(node.id)} cut={clipboard?.mode === 'cut' && clipboard.ids.includes(node.id)} {...rowProps}/>)}</div>
             </div>
-            {!rows.length && <div className="bkm-empty">{query ? <Search size={32} strokeWidth={1.25}/> : <Folder size={34} strokeWidth={1.25}/>}<h3>{query ? '没有找到相关收藏' : kind !== 'all' ? '没有这类内容' : '这个文件夹还没有内容'}</h3><p>{query ? '试试名称、网址、收藏理由或摘录中的关键词。' : '添加收藏，或把已有内容移动到这里。'}</p>{query || kind !== 'all' ? <button className="bkm-button" onClick={() => { setQuery(''); setKind('all'); }}>清除筛选</button> : <button className="bkm-button" onClick={() => createAction()}>添加收藏</button>}</div>}
+            {!rows.length && <div className="bkm-empty">{query ? <BookmarkGlyph name="search" size={32} strokeWidth={1.25}/> : <BookmarkGlyph name="folder" size={34}/>}<h3>{query ? '没有找到相关收藏' : kind !== 'all' ? '没有这类内容' : '这个文件夹还没有内容'}</h3><p>{query ? '试试名称、网址、收藏理由或摘录中的关键词。' : '添加收藏，或把已有内容移动到这里。'}</p>{query || kind !== 'all' ? <button className="bkm-button" onClick={() => { setQuery(''); setKind('all'); }}>清除筛选</button> : <button className="bkm-button" onClick={() => createAction()}>添加收藏</button>}</div>}
             {marquee && <div className="bkm-marquee" style={{ left: marquee.left, top: marquee.top, width: marquee.width, height: marquee.height }}/>}
           </div>}
       </div>
       {!!selection.length && <BookmarkBatchToolbar>
         <span className="bkm-batch-count">已选 {selection.length} 项</span>
         <button title="移动到文件夹" aria-label="移动到" onClick={() => moveAction(selection)}><FolderInput size={16}/><span>移动到</span></button>
-        <button className="bkm-batch-group" title="放入新文件夹" aria-label="放入新文件夹" onClick={() => groupAction(selection)}><FolderPlus size={16}/><span>新建并移入</span></button>
+        <button className="bkm-batch-group" title="放入新文件夹" aria-label="放入新文件夹" onClick={() => groupAction(selection)}><BookmarkGlyph name="folderPlus" size={16}/><span>新建并移入</span></button>
         <button title="复制链接" aria-label="复制链接" disabled={!collectedLinks(library, selection).length} onClick={() => copyLinks(selection)}><Copy size={15}/></button>
         <button className="bkm-batch-delete" title="删除" aria-label="删除所选" onClick={() => deleteAction(selection)}><Trash2 size={16}/></button>
         <button title="撤销" aria-label="撤销整理" disabled={!undoCount} onClick={doUndo}><Undo2 size={15}/></button>
-        <button title="更多操作" aria-label="更多批量操作" onClick={event => itemMenu(event, selection, selectedNodes[0])}><Ellipsis size={17}/></button>
+        <button title="更多操作" aria-label="更多批量操作" onClick={event => itemMenu(event, selection, selectedNodes[0])}><BookmarkGlyph name="ellipsis" size={17}/></button>
         <button className="board-batch-done" onClick={() => setSelection([])}><Check size={15}/><span>完成</span></button>
       </BookmarkBatchToolbar>}
 
@@ -311,6 +320,6 @@ export default function WorkspaceBookmarksPage({ embedded = false, active = true
     {dialog?.type === 'move' && <BookmarkMoveDialog action={dialog} library={library} recentFolders={ui.recentFolders} onClose={() => setDialog(null)} onMove={target => { move(dialog.ids, target); setDialog(null); }} onCreate={fields => perform({ type: 'create', kind: 'folder', ...fields }, '已新建目标文件夹')}/>}
     {dialog?.type === 'confirm' && <BookmarkConfirmDialog action={dialog} onClose={() => setDialog(null)} onConfirm={() => { dialog.execute(); setDialog(null); }}/>}
     {dialog?.type === 'text' && <BookmarkTextDialog title={dialog.title} value={dialog.value} onClose={() => setDialog(null)}/>}
-    {notice && <div className={`bkm-toast${notice.error ? ' is-error' : ''}`} role={notice.error ? 'alert' : 'status'}><span>{notice.message}</span>{!notice.error && undoCount > 0 && <button onClick={doUndo}>撤销</button>}<button className="bkm-icon" aria-label="关闭提示" onClick={() => setNotice(null)}><X size={14}/></button></div>}
+    {notice && <div className={`bkm-toast${notice.error ? ' is-error' : ''}`} role={notice.error ? 'alert' : 'status'}><span>{notice.message}</span>{!notice.error && undoCount > 0 && <button onClick={doUndo}>撤销</button>}<button className="bkm-icon" aria-label="关闭提示" onClick={() => setNotice(null)}><BookmarkGlyph name="close" size={14}/></button></div>}
   </div>;
 }

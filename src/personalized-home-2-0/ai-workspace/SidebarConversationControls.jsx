@@ -8,23 +8,30 @@ import { NativeSheet } from '../StandardDialog';
 import { HistoryActionDialog as WebHistory } from '../HistoryDialog';
 import '../../DeleteSpaceDialog.css';
 import '../../EditSpaceDialog.css';
-import { BatchListChecks, ChevronRight, Cloud, Ellipsis, Laptop, Plus, Search, X } from '../icons';
+import { BatchListChecks, ChevronRight, Ellipsis, Plus } from '../icons';
 import '../context-menu.css';
 import '../../styles/dropdown.css';
 import './workspace-checkbox.css';
 import SidebarAnimatedIcon from './SidebarAnimatedIcon';
+import ComposerModeIcon from '../ComposerModeIcon';
 import SegmentedControl from './SegmentedControl';
 
-export function HistorySourceTabs({ source, onSourceChange, controlsId, search, onSearchChange }) {
+const sourceOptions = [
+  {value:'local', label:'本地', Icon:props=><ComposerModeIcon name="laptop" {...props}/>},
+  {value:'cloud', label:'云端', Icon:props=><ComposerModeIcon name="cloud" {...props}/>}
+];
+
+export function HistorySourceTabs({ editing, onBatchEdit, hasChats, source, onSourceChange, controlsId, search, onSearchChange }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const triggerRef = useRef(null);
   const searchId = useId();
   function closeSearch() { setSearchOpen(false); onSearchChange(''); requestAnimationFrame(() => triggerRef.current?.focus()); }
   return <div className="aiwc-source-switch" data-search-open={searchOpen || undefined}>
-    {searchOpen ? <HistorySearch id={searchId} value={search} onChange={onSearchChange} onClose={closeSearch}/> : <>
-      <SegmentedControl className="aiwc-source-tabs" label="最近对话来源" value={source} controlsId={controlsId} onChange={onSourceChange} options={[{ value:'local', label:'本地', Icon:Laptop }, { value:'cloud', label:'云端', Icon:Cloud }]}/>
-      <button ref={triggerRef} type="button" className="aiwc-small-icon aiwc-search-trigger" aria-label="搜索会话" title="搜索会话" aria-expanded="false" onClick={() => setSearchOpen(true)}><Search size={14} aria-hidden="true"/></button>
-    </>}
+    {!searchOpen && <SegmentedControl className="aiwc-source-tabs" label="最近对话来源" value={source} controlsId={controlsId} onChange={onSourceChange} options={sourceOptions}/>}
+    <SidebarTooltipButton label={editing?'取消':'批量编辑'} className="aiwc-small-icon aiwc-batch-trigger" data-history-actions aria-label={editing?'取消批量编辑':'批量编辑会话'} aria-pressed={editing} disabled={!editing&&!hasChats} onClick={onBatchEdit}><BatchListChecks size={14}/></SidebarTooltipButton>
+    {searchOpen
+      ? <HistorySearch id={searchId} source={source} value={search} onChange={onSearchChange} onClose={closeSearch}/>
+      : <button ref={triggerRef} type="button" className="aiwc-small-icon aiwc-search-trigger" aria-label="搜索会话" title="搜索会话" aria-expanded="false" aria-controls={searchId} onClick={() => setSearchOpen(true)}><ComposerModeIcon name="search" size={14}/></button>}
   </div>;
 }
 
@@ -53,19 +60,19 @@ function SidebarTooltipButton({ label, children, disabled, ...props }) {
   </>;
 }
 
-function HistorySearch({ id, value, onChange, onClose }) {
+function HistorySearch({ id, source, value, onChange, onClose }) {
   const inputRef = useRef(null);
   useLayoutEffect(() => { inputRef.current?.focus(); }, []);
   return <div id={id} className="aiwc-history-search" role="search" aria-label="搜索侧栏会话">
-    <Search size={14} aria-hidden="true"/>
-    <input ref={inputRef} type="search" aria-label="搜索会话" placeholder="搜索会话…" value={value} autoComplete="off" spellCheck={false} onChange={event => onChange(event.target.value)} onKeyDown={event => {
+    <ComposerModeIcon name="search" size={14}/>
+    <input ref={inputRef} type="search" aria-label="搜索会话" placeholder={source==='local'?'搜索本地任务':'搜索对话'} value={value} autoComplete="off" spellCheck={false} onChange={event => onChange(event.target.value)} onKeyDown={event => {
       if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); onClose(); }
     }}/>
-    <button type="button" className="aiwc-small-icon" aria-label={value ? '清空会话搜索' : '关闭会话搜索'} onClick={() => { if (value) { onChange(''); inputRef.current?.focus(); } else onClose(); }}><X size={14} aria-hidden="true"/></button>
+    <button type="button" className="aiwc-small-icon" aria-label={value ? '清空会话搜索' : '关闭会话搜索'} onClick={() => { if (value) { onChange(''); inputRef.current?.focus(); } else onClose(); }}><ComposerModeIcon name="close" size={14}/></button>
   </div>;
 }
 
-export function HistoryGroup({ title, records, onNavigate, activeConversationId, editing, selectedIds, onSelect, onMenu, menuId, onBatchEdit, onNewChat, hasChats, source, panelId, searching = false }) {
+export function HistoryGroup({ currentSource, title, records, onNavigate, activeConversationId, editing, selectedIds, onSelect, onMenu, menuId, onNewChat, source, panelId, searching = false }) {
   const [expanded, setExpanded] = useState(true);
   const generatedListId = useId();
   const listId = panelId || generatedListId;
@@ -75,21 +82,14 @@ export function HistoryGroup({ title, records, onNavigate, activeConversationId,
       <button type="button" className="aiwc-group-heading" aria-expanded={isExpanded} aria-controls={listId} disabled={editing || searching} onClick={() => setExpanded(value => !value)}>
         <span>{title}</span><ChevronRight className="aiwc-group-chevron" size={14} strokeWidth={1.8} aria-hidden="true"/>
       </button>
-      {onBatchEdit && <div className="aiwc-group-actions aiwc-batch-actions">
-        {onNewChat && <span className="aiwc-batch-tooltip-anchor">
-          <SidebarTooltipButton label="新建对话" className="aiwc-small-icon" aria-label="新建对话" onClick={onNewChat}><Plus size={14} aria-hidden="true"/></SidebarTooltipButton>
-        </span>}
-        <span className="aiwc-batch-tooltip-anchor">
-          <SidebarTooltipButton label="批量编辑" className="aiwc-small-icon" data-history-actions aria-label="批量编辑会话" aria-pressed={editing} disabled={!hasChats} onClick={onBatchEdit}><BatchListChecks size={14}/></SidebarTooltipButton>
-        </span>
-      </div>}
+      {onNewChat && <SidebarTooltipButton label="新建对话" className="aiwc-small-icon" aria-label="新建对话" onClick={onNewChat}><Plus size={14} aria-hidden="true"/></SidebarTooltipButton>}
 
     </div>
     <div className="aiwc-history-collapse" data-expanded={isExpanded} inert={!isExpanded} aria-hidden={!isExpanded || undefined}>
     <div id={listId} className="aiwc-history-list" role={source ? 'tabpanel' : undefined} aria-label={source ? `${source === 'cloud' ? '云端' : '本地'}最近对话` : undefined}>
       {records.length ? records.map(record => <div className="aiwc-history-row" key={record.id} data-chat-id={record.id} data-current={record.id === activeConversationId || undefined} data-selected={editing && selectedIds.has(record.id) || undefined}>
         {editing ? <label className="aiwc-history-selection">
-          <input className="aiw-checkbox" type="checkbox" checked={selectedIds.has(record.id)} onChange={() => onSelect(record.id)} aria-label={`选择 ${record.title}`}/>
+          <input className="aiw-checkbox" type="checkbox" disabled={record.type !== currentSource} checked={selectedIds.has(record.id)} onChange={() => onSelect(record.id)} aria-label={`选择 ${record.title}`}/>
           <span title={record.title}>{record.title}</span>
         </label> : <>
           <button type="button" className="aiwc-history-item" title={record.title} aria-current={record.id === activeConversationId ? 'page' : undefined} onClick={() => onNavigate('chats', `detail:${record.id}`)}>{record.title}</button>

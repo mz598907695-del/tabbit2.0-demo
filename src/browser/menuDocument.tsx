@@ -1,3 +1,5 @@
+import ChatHistoryMenu from './ChatHistoryMenu';
+import {ToolbarPanel} from './ToolbarPanels';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import '../styles/tokens.css';
@@ -28,6 +30,9 @@ const props = {anchor:document.body, onClose};
 
 function Content({data}:{data:MenuData}) {
   switch (data.kind) {
+    case 'chatHistory': return <ChatHistoryMenu data={data} onSelect={send}/>;
+    case 'translate':
+    case 'extensions': return <ToolbarPanel data={data} send={send}/>;
     case 'ideas': return <BrowserIdeasMenu {...props} onSkills={send}/>;
     case 'more': return <BrowserMoreMenu {...props}/>;
     case 'profile': return <ProfileMenu {...props} onNotifications={() => webkit.messageHandlers.menu.postMessage('notifications')}/>;
@@ -35,6 +40,7 @@ function Content({data}:{data:MenuData}) {
       className="dropdown-surface aiw-notifications-popover">
       <WorkspaceNotifications initialEntry={data.initialEntry}/>
     </section>;
+    case 'chatSettings':
     case 'approval':
     case 'model': return <ComposerMenuContent data={data} send={send}/>;
     case 'history':
@@ -56,13 +62,14 @@ Object.assign(window, {renderMenu(data:MenuData, dark:boolean) {
   document.documentElement.dataset.mode = dark ? 'dark' : 'light';
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
   const host = document.getElementById('menu')!;
-  host.classList.toggle('personalized-home', data.kind === 'notifications' || data.kind === 'model' || data.kind === 'approval');
+  host.classList.toggle('personalized-home', data.kind === 'notifications' || data.kind === 'model' || data.kind === 'chatSettings' || data.kind === 'approval');
   host.dataset.theme = dark ? 'dark' : 'light';
-  if (data.kind === 'tabs') document.documentElement.style.setProperty('--tab-theme-color', data.iconColor);
+  if (data.kind === 'tabs') document.documentElement.style.setProperty('--workspace-favicon', data.iconColor);
   flushSync(()=>root.render(<Content data={data}/>));
   const menu = document.querySelector<HTMLElement>('.dropdown-panel,.dropdown-surface')!;
+  if (data.kind === 'chatHistory') return Math.ceil(menu.getBoundingClientRect().height);
   if (data.kind === 'notifications') return 460;
-  if (data.kind === 'model' || data.kind === 'approval') {
+  if (data.kind === 'model' || data.kind === 'chatSettings' || data.kind === 'approval') {
     menu.querySelectorAll<HTMLImageElement>('.tb-model-openai').forEach(img => { img.src = openAiIcon; });
     (menu.querySelector<HTMLElement>('[aria-checked=true]') || menu.querySelector('button'))?.focus({preventScroll:true});
     return Math.ceil(menu.getBoundingClientRect().height);
@@ -77,7 +84,7 @@ Object.assign(window, {renderMenu(data:MenuData, dark:boolean) {
     });
     return Math.min(480, menu.scrollHeight);
   }
-  return data.kind === 'ideas' ? 400 : menu.scrollHeight;
+  return data.kind === 'ideas' ? 600 : menu.scrollHeight;
 }, clearMenu() { flushSync(()=>root.render(null)); }});
 window.addEventListener('keydown', event=>{
   if (spaceShortcut(event) === 'overview' && document.querySelector('.space-menu [aria-keyshortcuts="Alt+S"]')) {

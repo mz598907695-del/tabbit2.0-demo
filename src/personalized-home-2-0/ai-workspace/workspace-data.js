@@ -4,9 +4,9 @@ export const MODULES = [
   { id: 'chats', label: '对话', description: '接着上次的思路，开始下一步。', action: '新建对话' },
   { id: 'files', label: 'AI 输出物', description: 'AI 对话里的资料与生成的内容，都在这里。', action: '创建输出物' },
   { id: 'skills', label: '妙招·连接器', description: '把重复的步骤，变成顺手的一招。', action: '创建妙招' },
-  { id: 'tasks', label: '定时任务', description: '把需要持续关注的事交给 Tabbit。', action: '新建任务' },
+  { id: 'tasks', label: '定时任务', description: '把需要持续关注的事交给 Tabbit。', action: '创建任务' },
   { id: 'bookmarks', label: '收藏', description: '值得再读的网页，随时找得到。', action: '添加收藏' },
-  { id: 'shares', label: '分享', description: '统一查看和管理你分享的内容。', action: '创建示例分享' },
+  { id: 'shares', label: '分享', description: '统一查看和管理你分享的内容。' },
   { id: 'usage', label: '会员与用量', description: '了解当前权益、周期用量与使用记录。', action: '查看会员计划' },
   { id: 'notifications', label: '通知', description: '产品动态和与你有关的消息。', action: '全部标为已读' },
 ];
@@ -14,11 +14,11 @@ export const PAGE_TABS = {
   chats: [['all', '全部'], ['cloud', '云端'], ['local', '本地'], ['pinned', '已置顶']],
   files: [['all', '全部'], ['web', '网页'], ['doc', '文档'], ['image', '图片'], ['table', '表格'], ['card', 'AI 卡片'], ['board', 'AI 看板'], ['other', '其他']],
   skills: [['all', '全部'], ['official', '官方预装'], ['installed', '已安装'], ['custom', '我创建的']],
-  tasks: [['all', '全部'], ['active', '生效中'], ['paused', '已暂停'], ['empty', '空状态']],
+  tasks: [['all', '全部'], ['active', '生效中'], ['paused', '已暂停']],
   assets: [['all', '全部'], ['home', '首页'], ['board', '看板'], ['card', 'AI 卡片']],
   bookmarks: [['all', '全部收藏'], ['AI', 'AI'], ['设计', '设计'], ['工作', '工作'], ['学习', '学习']],
   shares: [['all', '全部'], ['web', '网页'], ['chat', '对话']],
-  usage: [['membership', '会员和用量'], ['coupons', '重置券'], ['orders', '订单中心']],
+  usage: [['membership', '会员与用量'], ['coupons', '重置券'], ['orders', '订单中心']],
   notifications: [['all', '全部'], ['product', '公告'], ['feedback', '服务消息'], ['billing', '会员和支付']],
 };
 export const INITIAL_DATA = {

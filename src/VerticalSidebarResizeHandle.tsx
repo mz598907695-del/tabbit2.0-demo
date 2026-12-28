@@ -12,7 +12,9 @@ export default function VerticalSidebarResizeHandle({ collapsed }: { collapsed:b
   function apply(value:number) {
     const shell = handle.current?.parentElement;
     if (!shell) return DEFAULT_WIDTH;
-    const max = Math.max(200, Math.min(420, shell.clientWidth - 480));
+    const panel = shell.querySelector<HTMLElement>('.vertical-workarea > .browser-theme-panel-host');
+    const panelOpen = panel?.dataset.open === 'true' && panel.getClientRects().length > 0;
+    const max = Math.max(200, Math.min(420, shell.clientWidth - (panelOpen ? 740 : 480)));
     const next = Math.max(200, Math.min(max, value));
     if (shell.style.getPropertyValue('--vertical-sidebar-width') !== `${next}px`) shell.style.setProperty('--vertical-sidebar-width', `${next}px`);
     setMaximum(max); setWidth(next);
@@ -25,10 +27,13 @@ export default function VerticalSidebarResizeHandle({ collapsed }: { collapsed:b
   useLayoutEffect(() => {
     const shell = handle.current!.parentElement!;
     try { const value = Number(localStorage.getItem(STORAGE_KEY)); if (value >= 200 && value <= 420) preferred.current = value; } catch { /* Default width. */ }
-    const update = () => apply(preferred.current);
+    const update = () => { if (!drag.current) apply(preferred.current); };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(shell);
+    // The pane also resizes when the customisation column opens or closes.
+    const pane = shell.querySelector('.vertical-pane');
+    if (pane) observer.observe(pane);
     return () => { observer.disconnect(); shell.classList.remove('is-vertical-resizing'); setNativeCursor('default'); };
   }, []);
   function finish(cancel = false) {

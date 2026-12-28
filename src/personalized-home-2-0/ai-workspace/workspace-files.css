@@ -132,3 +132,13 @@
   .aiwf-table .aiwf-divider-row,.aiwf-table .aiwf-divider-row > td { display:block; width:100%; padding:0; }
 }
 }
+@scope (.personalized-home) {
+.aiw-content-files .aiwp-toolbar { flex-wrap:wrap; }
+.aiw-content-files .aiwp-tab-rail { order:3; flex-basis:100%; }
+.aiw-content-files .aiwp-toolbar-actions { margin-inline-start:auto; }
+.aiw-content-files .aiwf-card-title { color:var(--workspace-title); font-size:14px; line-height:24px; font-weight:500; }
+.aiw-content-files .aiwf-card-description { color:var(--workspace-quaternary); font-size:12px; line-height:20px; }
+@supports (corner-shape:superellipse(1.5)) {
+ .aiwc-gallery-card,.aiwc-gallery-preview,.aiwf-list-thumbnail { corner-shape:superellipse(1.5); }
+}
+}

@@ -1,0 +1,117 @@
+.cover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: inline-size;
+  font-family: system-ui, sans-serif;
+  text-align: left;
+  pointer-events: none;
+}
+
+.cover[data-magazine-skill-cover='0'] { background: #f3f0e8; color: #22211e; }
+.cover[data-magazine-skill-cover='1'] { background: #2144b6; color: #f9f7ef; }
+.cover[data-magazine-skill-cover='2'] { background: #e5e7e0; color: #142e2a; }
+.cover[data-magazine-skill-cover='3'] { background: #f6c74e; color: #231c15; }
+.cover[data-magazine-skill-cover='4'] { background: #232322; color: #f5f1e5; }
+.cover[data-magazine-skill-cover='5'] { background: #e8c7c8; color: #6d1825; }
+.cover[data-magazine-skill-cover='6'] { background: #d4e7b9; color: #163b2c; }
+.cover[data-magazine-skill-cover='7'] { background: #e9e6db; color: #af331b; }
+.cover[data-magazine-skill-cover='8'] { background: #e8e4f1; color: #342755; }
+.cover[data-magazine-skill-cover='9'] { background: #f4ece0; color: #233777; }
+.cover[data-magazine-skill-cover='10'] { background: #853029; color: #fff4db; }
+.cover[data-magazine-skill-cover='11'] { background: #cee1e7; color: #123e48; }
+
+.pattern {
+  position: absolute;
+  width: 115%;
+  height: auto;
+  right: -17%;
+  bottom: -4.5cqw;
+  opacity: 0.05;
+  mask-image: linear-gradient(to right, transparent 2%, #0005 30%, #000 81%), linear-gradient(transparent, #000 26%);
+  mask-composite: intersect;
+}
+
+.cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='%23888' filter='url(%23n)' d='M0 0h180v180H0z'/%3E%3C/svg%3E");
+  mix-blend-mode: hard-light;
+  opacity: 0.1;
+}
+
+.masthead, .title {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 6.4%;
+  inset-inline: round(nearest, 6.4cqw, 1px);
+}
+
+.masthead {
+  --gap: clamp(6px, 4.3cqw, 8px);
+  top: var(--gap);
+  padding-bottom: var(--gap);
+  display: flex;
+  align-items: center;
+  font-size: clamp(9px, 5.35cqw, 10px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.masthead:lang(en) { font-size: clamp(8px, 4.82cqw, 9px); letter-spacing: 0.08em; }
+.logo {
+  width: clamp(10px, 5.5cqw, 12px);
+  aspect-ratio: 1;
+  margin-right: 2.1cqw;
+  background: currentColor;
+  mask-position: center;
+  mask-size: 146%;
+  mask-repeat: no-repeat;
+}
+
+.masthead::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 0.38cqw;
+  background: currentColor;
+  opacity: 0.3;
+}
+
+.masthead::before {
+  content: '';
+  order: 1;
+  margin-left: auto;
+  width: 6px;
+  height: clamp(7px, 3.7cqw, 8px);
+  transform: skewX(-26deg);
+  transform-origin: top right;
+  border-inline: 1.5px solid currentColor;
+  opacity: 0.55;
+}
+
+.title {
+  bottom: 9.3%;
+  padding-bottom: 0.064em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-weight: 760;
+  font-size: 10cqw;
+  line-height: 1.2;
+  letter-spacing: normal;
+  line-break: strict;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.title span { white-space: nowrap; }
+.title[data-magazine-title='roman'] {
+  line-height: 1.015;
+  padding-bottom: 0.07em;
+}

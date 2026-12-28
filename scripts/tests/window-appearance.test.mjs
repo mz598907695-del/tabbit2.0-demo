@@ -203,3 +203,36 @@ test('space fill adjustments preserve legacy values and other spaces across relo
   assert.notDeepEqual(saved.resolveMergedGradient('#47b2ff','light',palette,'0'),
     saved.resolveMergedGradient('#47b2ff','light',palette,'1'));
 });
+
+test('wallpaper opacity is independent of frame controls and isolated by space and plan', () => {
+  const store = storage();
+  const host = { localStorage:store, window:{dispatchEvent:()=>{}}, Event };
+  const api = modules(host)(resolve('src/themeFillPalette.ts'));
+  api.updateFillStrength(30, '0');
+  api.updateFillOpacity(45, '0');
+  assert.equal(api.resolveWallpaperOpacity('0'), 100);
+  api.updateWallpaperOpacity(0, '0');
+  api.updateWallpaperOpacity(68, 'plan2-0');
+  const saved = modules(host)(resolve('src/themeFillPalette.ts'));
+  assert.equal(saved.resolveWallpaperOpacity('0'), 0);
+  assert.equal(saved.resolveWallpaperOpacity('1'), 100);
+  assert.equal(saved.resolveWallpaperOpacity('plan2-0'), 68);
+  assert.equal(saved.readFillControls('0').opacity, 45);
+  assert.equal(saved.resolveFillStrength('0'), 30);
+});
+
+test('workspace favicons use 50% black or white on gray, opaque on wallpapers and Web colors otherwise', () => {
+  const { spaceColors, workspaceFaviconColor } = modules()(resolve('src/spaceColors.ts'));
+  const pairs = [
+    ['rgba(0, 0, 0, 0.5)', 'rgba(255, 255, 255, 0.5)'], ['#FF8928', '#FFD7B7CC'], ['#D9A200', '#FFECA6CC'],
+    ['#55A536', '#B7EFC5CC'], ['#00A9B2', '#A6F0F4CC'], ['#0077D9', '#A6DAFFCC'],
+    ['#A55FFF', '#DFC8FFCC'], ['#FB4B9D', '#FDBBDBCC'],
+  ];
+  spaceColors.forEach(({ tintColor }, index) => {
+    for (const dark of [false, true]) {
+      assert.equal(workspaceFaviconColor(tintColor.toUpperCase(), dark, false), pairs[index][Number(dark)]);
+      assert.equal(workspaceFaviconColor(tintColor, dark, true), dark ? '#FFFFFF' : '#000000');
+    }
+  });
+  assert.equal(workspaceFaviconColor('#447799', true, false), '#447799CC');
+});

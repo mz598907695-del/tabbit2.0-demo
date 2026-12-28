@@ -1,0 +1,7 @@
+.personalized-home .tb-composer-settings-menu.dropdown-surface { width:288px; padding:6px; gap:2px; }
+.tb-composer-settings-menu button { display:flex; align-items:flex-start; gap:8px; flex:none; width:100%; text-align:left; padding:7px 8px; border-radius:10px; color:var(--color-text-2); font:13px/20px "PingFang SC",sans-serif; }
+.tb-composer-settings-menu button:hover { background:var(--color-fill-a3); }
+.tb-composer-settings-menu button svg { width:16px; height:16px; margin-top:2px; flex:none; }
+.tb-composer-settings-menu button span { flex:1; min-width:0; }
+.tb-composer-settings-menu button span svg { display:inline-block; margin:0 0 0 8px; vertical-align:middle; }
+.tb-composer-settings-menu small { display:block; margin-top:2px; font-size:12px; line-height:16px; color:var(--color-text-4); }

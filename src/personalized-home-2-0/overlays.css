@@ -1027,3 +1027,4 @@
 .overlay-attachments small { color: var(--muted); font-size: 11px; line-height: 1.6; }
 
 }
+.overlay-layout-card .vertical-layout-setting:not(.mode-vertical *) { display:none; }

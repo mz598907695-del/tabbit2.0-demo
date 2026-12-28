@@ -1,11 +1,10 @@
 import { ChoicePopover } from '../../browser/BrowserMenus';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Lightbulb, ListFilter, OutputSort, OutputGridView, OutputListView, Plus, Search } from '../icons';
+import { ChevronLeft, ChevronRight, Lightbulb, ListFilter, OutputSort, OutputGridView, OutputListView, Plus, Search } from '../icons';
 import { UserRound } from 'lucide-react';
-import OfficialSkills from './OfficialSkills';
 import { SKILL_CATEGORIES, SKILL_TYPES, skillSections } from './workspace-skills';
-import { getSkillCardIllustration } from './workspace-skill-icons';
-import { getSkillScrollAnchor } from './workspace-skill-scroll';
+import { MagazineSkillCover } from './skill-covers/MagazineSkillCover';
+import card from './skill-covers/Marketplace.module.css';
 import './workspace-skills.css';
 import SegmentedControl from './SegmentedControl';
 import WorkspaceSecondaryPage from './WorkspaceSecondaryPage';
@@ -48,80 +47,31 @@ export default function WorkspaceSkills({ active = true, items, ui, setUI, onCre
   useEffect(() => { if (!active) { setSortOpen(false); setFilterOpen(false); setSearchOpen(false); } }, [active]);
   const [searchOpen,setSearchOpen] = useState(false);
   const [filterOpen,setFilterOpen] = useState(false);
-  const [anchor,setAnchor] = useState('all');
-  const [expanded,setExpanded] = useState({});
-  const [columns,setColumns] = useState({});
+  const anchor=authorFilter?'all':scope==='mine'?ui.skillMine||'all':ui.skillCategory||'all';
   const [scrolled,setScrolled] = useState(false);
   const [edges,setEdges] = useState({left:false,right:false});
   const headerRef=useRef(null), panelRef=useRef(null), tabsRef=useRef(null), searchWrapRef=useRef(null), searchRef=useRef(null), searchButton=useRef(null), filterRef=useRef(null), filterButton=useRef(null);
-  const sections=useMemo(() => isConnector ? connectorSections({scope,query:ui.query,sort,added:addedConnectors,category:connectorCategory}) : skillSections(items,{scope,kind:ui.kind,query:ui.query,sort,authorFilter}),[items,scope,ui.kind,ui.query,sort,isConnector,addedConnectors,connectorCategory,authorFilter]);
+  const groups=useMemo(() => isConnector ? connectorSections({scope,query:ui.query,sort,added:addedConnectors,category:connectorCategory}) : skillSections(items,{scope,kind:ui.kind,query:ui.query,sort,authorFilter}),[items,scope,ui.kind,ui.query,sort,isConnector,addedConnectors,connectorCategory,authorFilter]);
   const authorName = authorFilter === 'Tabbit 官方' ? '官方' : authorFilter;
   const authorCount = useMemo(() => authorFilter ? skillSections(items,{authorFilter})[0].items.length : 0, [items,authorFilter]);
-  const categories=authorFilter ? [['all','全部妙招']] : isConnector ? CONNECTOR_CATEGORIES : scope==='mine' ? [['official','官方预装'],['installed','已安装'],['custom','我创建的']] : [['all','全部'],...SKILL_CATEGORIES];
-  const firstCategory = categories[0][0];
-  useLayoutEffect(() => {
-    if (!active) return;
-    const grids = [...panelRef.current.querySelectorAll('.aiws-cards')];
-    function measure() {
-      const next = Object.fromEntries(grids.map(grid => [grid.closest('[data-skill-section]').dataset.skillSection,
-        Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(/\s+/).length)]));
-      setColumns(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
-    }
-    const observer = new ResizeObserver(measure);
-    grids.forEach(grid => observer.observe(grid));
-    window.addEventListener('resize', measure);
-    measure();
-    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
-  }, [active, sections, layout]);
-  function measureEdges() { const node=tabsRef.current; if(node) setEdges({left:node.scrollLeft>1,right:node.scrollWidth-node.clientWidth-node.scrollLeft>1}); }
-  useEffect(() => {
-    if (!active) return;
-    const header=headerRef.current, panel=panelRef.current;
-    const host=panel;
-    if (!host || !panel) return;
-    const nodes=[...panel.querySelectorAll('[data-skill-section]')];
-    let frame=0, needsMeasure=true, metrics;
-    function update() {
-      frame=0;
-      if (document.hidden) return;
-      if (needsMeasure) {
-        const hostTop=host.getBoundingClientRect().top;
-        const headerHeight=header.getBoundingClientRect().height;
-        metrics={
-          sections:nodes.map(node=>({id:node.dataset.skillSection,top:node.getBoundingClientRect().top-hostTop+host.scrollTop})),
-          headerOffset:12,
-          maxScroll:Math.max(0,host.scrollHeight-host.clientHeight),
-          fallback:firstCategory,
-        };
-        header.closest('.aiw-content')?.style.setProperty('--aiw-page-header-height',`${headerHeight}px`);
-        measureEdges();
-        revealCategory(tabsRef.current?.querySelector('[aria-current="location"]'));
-        needsMeasure=false;
-      }
-      setScrolled(host.scrollTop>1);
-      setAnchor(getSkillScrollAnchor({...metrics,scrollTop:host.scrollTop}));
-    }
-    function schedule() { if (!frame && !document.hidden) frame=requestAnimationFrame(update); }
-    function refresh() { needsMeasure=true; schedule(); }
-    const observer=new ResizeObserver(refresh);
-    [host,header,panel,...nodes].forEach(node=>observer.observe(node));
-    host.addEventListener('scroll',schedule,{passive:true});
-    document.addEventListener('visibilitychange',refresh);
-    schedule();
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      host.removeEventListener('scroll',schedule);
-      document.removeEventListener('visibilitychange',refresh);
-    };
-  },[active,scope,sections,firstCategory]);
-  useEffect(() => {
-    if (active) revealCategory(tabsRef.current?.querySelector(`[data-skill-category="${anchor}"]`));
-  },[anchor,active]);
-  useEffect(() => {
-    setAnchor(firstCategory);
+  const categories=authorFilter ? [['all','全部妙招']] : isConnector ? CONNECTOR_CATEGORIES : scope==='mine' ? [['all','全部'],['official','官方预装'],['installed','已安装'],['custom','我创建的']] : [['all','全部'],...SKILL_CATEGORIES];
+  const sections=isConnector || (scope==='mine' && anchor==='all') ? groups : groups.filter(section=>section.id===anchor);
+  function measureEdges() { const node=tabsRef.current; if(node) setEdges({left:node.scrollLeft>1,right:node.scrollWidth-node.clientWidth>node.scrollLeft+1}); }
+  useLayoutEffect(()=>{
+    if(!active) return;
+    const header=headerRef.current;
+    const observer=new ResizeObserver(()=>{
+      header.closest('.aiw-content')?.style.setProperty('--aiw-page-header-height',header.offsetHeight+'px');
+      measureEdges();
+    });
+    observer.observe(header);
+    return ()=>observer.disconnect();
+  },[active,authorFilter]);
+  useEffect(()=>{
     panelRef.current?.scrollTo({top:0});
-  },[scope,resource,ui.kind,ui.query,sort,firstCategory,connectorCategory,authorFilter]);
+    revealCategory(tabsRef.current?.querySelector('[aria-current], [aria-pressed=true]'));
+    measureEdges();
+  },[anchor,scope,resource,ui.kind,ui.query,sort,connectorCategory,authorFilter]);
   useEffect(() => {
     if(!searchOpen) return;
     function outside(event) { if(!searchWrapRef.current?.contains(event.target)) setSearchOpen(false); }
@@ -136,12 +86,6 @@ export default function WorkspaceSkills({ active = true, items, ui, setUI, onCre
     document.addEventListener('pointerdown',outside); document.addEventListener('keydown',escape,true);
     return () => { document.removeEventListener('pointerdown',outside); document.removeEventListener('keydown',escape,true); };
   },[filterOpen]);
-  function jump(value) {
-    setAnchor(value);
-    const host=panelRef.current;
-    const target=document.getElementById(`aiws-section-${value}`);
-    if(host && (value==='all' || target)) host.scrollTo({top:value==='all'?0:host.scrollTop + target.getBoundingClientRect().top - host.getBoundingClientRect().top - 12,behavior:'instant'});
-  }
   function revealCategory(node) {
     const strip=tabsRef.current;
     if(!strip || !node) return;
@@ -158,8 +102,8 @@ export default function WorkspaceSkills({ active = true, items, ui, setUI, onCre
       behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',
     });
   }
-  function switchResource(value) { onClearAuthor?.(); setUI({skillResource:value,kind:'all',query:''}); setExpanded({}); setFilterOpen(false); setSortOpen(false); setSearchOpen(false); panelRef.current?.scrollTo({top:0}); }
-  function switchScope(value) { onClearAuthor?.(); setUI({skillScope:value}); setAnchor('all'); setExpanded({}); panelRef.current?.scrollTo({top:0}); }
+  function switchResource(value) { onClearAuthor?.(); setUI({skillResource:value,kind:'all',query:''}); setFilterOpen(false); setSortOpen(false); setSearchOpen(false); panelRef.current?.scrollTo({top:0}); }
+  function switchScope(value) { onClearAuthor?.(); setUI({skillScope:value,skillMine:'all',skillCategory:'all'}); panelRef.current?.scrollTo({top:0}); }
   function arrowKeys(event) {
     const buttons=[...event.currentTarget.querySelectorAll('[role="tab"]')];
     const i=buttons.indexOf(document.activeElement); let next;
@@ -179,8 +123,8 @@ export default function WorkspaceSkills({ active = true, items, ui, setUI, onCre
         <img className="aiws-profile-avatar" src={authorAvatar(authorName)} alt={`${authorName}的头像`}/>
         <h1 tabIndex={-1}>{authorName}</h1>
         <p><strong>{authorCount}</strong> 个妙招</p>
-      </header> : <header className="aiwp-heading"><div className="aiwp-heading-copy"><h1>妙招·连接器</h1><p className="aiwp-heading-description">发现好用的妙招与连接器，管理常用的工具。</p></div><div className="aiwp-heading-actions">
-        {!isConnector && <button className="aiwp-primary" onClick={onCreate}>创建妙招</button>}
+      </header> : <header className="aiwp-heading"><div className="aiwp-heading-copy"><h1>妙招 · 连接器</h1></div><div className="aiwp-heading-actions">
+        {!isConnector && <button className="aiwp-primary" onClick={onCreate}><Plus size={16}/>创建妙招</button>}
       </div></header>}
       <div className="aiws-toolbar">
         <div className="aiws-toolbar-navigation">
@@ -208,39 +152,46 @@ export default function WorkspaceSkills({ active = true, items, ui, setUI, onCre
           <div className="aiws-layout-switch" role="group" aria-label="妙招布局">
             <button className="aiwp-icon-button" aria-label="卡片视图" title="卡片视图" aria-pressed={!listView} onClick={() => changeLayout('grid')}><OutputGridView size={16}/></button>
             <button className="aiwp-icon-button" aria-label="列表视图" title="列表视图" aria-pressed={listView} onClick={() => changeLayout('list')}><OutputListView size={16}/></button>
-          </div></>}
+          </div>
+          </>}
         </div>
       </div>
-      {!authorFilter && <nav className="aiws-categories" data-left={edges.left} data-right={edges.right} aria-label={isConnector ? '连接器分类' : '妙招分类锚点'}>
-        <div className="aiws-category-scroll" ref={tabsRef} onScroll={measureEdges}>{categories.map(([value,label]) => <button key={value} data-skill-category={value} aria-current={!isConnector && anchor===value?'location':undefined} aria-pressed={isConnector ? connectorCategory===value : undefined} disabled={!isConnector && value!=='all' && !sections.some(section=>section.id===value)} onClick={event => {if (isConnector) {setUI({connectorCategory:value});setExpanded({});} else jump(value);revealCategory(event.currentTarget);}}><span className="aiws-tab-label">{label}</span></button>)}</div>
+      {!authorFilter && <nav className="aiws-categories" data-left={edges.left} data-right={edges.right} aria-label={isConnector ? '连接器分类' : '妙招分类'}>
+        <div className="aiws-category-scroll" ref={tabsRef} onScroll={measureEdges}>{categories.map(([value,label]) => <button key={value} data-skill-category={value} aria-current={!isConnector && anchor===value?'location':undefined} aria-pressed={isConnector ? connectorCategory===value : undefined} onClick={event=>{setUI(isConnector?{connectorCategory:value}:scope==='mine'?{skillMine:value}:{skillCategory:value});revealCategory(event.currentTarget);}}><span className="aiws-tab-label">{label}</span></button>)}</div>
         {edges.left && <button className="aiwp-tab-arrow aiws-scroll-arrow is-left" aria-label="向左查看更多分类" onClick={()=>tabsRef.current?.scrollBy({left:-320,behavior:'smooth'})}><ChevronLeft size={16}/></button>}
         {edges.right && <button className="aiwp-tab-arrow aiws-scroll-arrow is-right" aria-label="向右查看更多分类" onClick={()=>tabsRef.current?.scrollBy({left:320,behavior:'smooth'})}><ChevronRight size={16}/></button>}
       </nav>}
     </div>
-    <div id="aiws-panel" ref={panelRef} role="tabpanel" aria-label={authorFilter ? `${authorFilter} 的妙招` : isConnector ? '连接器' : undefined} aria-labelledby={isConnector || authorFilter ? undefined : `aiws-scope-${scope}`} data-layout={layout} className="aiws-sections">
-      {!isConnector && !authorFilter && scope==='discover' && !ui.query && ui.kind==='all' && <div className="aiws-banner"><img src="/personalized-home-2-0/asset/skills-banner.webp" alt="开学没招，Tabbit 给你妙招，看看大学生都在用什么招" width="2400" height="400"/></div>}
-      {scope==='discover' && sections.every(section=>!section.items.length) ? <div className="aiws-empty"><Search size={24}/><h2>{`没有找到相关${resourceLabel}`}</h2><p>{'试试其他关键词或类型。'}</p><button className="aiw-button" onClick={()=>setUI({query:'',kind:'all',connectorCategory:'all'})}>{'清除筛选'}</button></div> : sections.map(section => section.id==='official' ? <OfficialSkills key={section.id} section={section} onOpen={onOpen} listView={listView}/> : <section key={section.id} id={`aiws-section-${section.id}`} data-skill-section={section.id} className="aiws-section" aria-label={section.label}>
-        {!isConnector && !authorFilter && <div className="aiws-section-heading"><h2>{section.label}</h2>{!listView && section.items.length>2*(columns[section.id]||1) && <button aria-expanded={Boolean(expanded[section.id])} onClick={()=>setExpanded(previous=>({...previous,[section.id]:!previous[section.id]}))}>{expanded[section.id]?'收起':'展开'}<ArrowRight size={14}/></button>}</div>}
-        {!section.items.length && <div className="aiws-module-empty"><p>{ui.query || ui.kind!=='all' ? `没有符合筛选条件的${resourceLabel}` : isConnector ? '还没有添加连接器' : section.id==='custom' ? '还没有创建妙招' : '还没有安装妙招'}</p><button className="aiw-button" onClick={()=>{if(ui.query || ui.kind!=='all')setUI({query:'',kind:'all',connectorCategory:'all'});else if(section.id==='custom')onCreate();else switchScope('discover');}}>{ui.query || ui.kind!=='all'?'清除筛选':section.id==='custom'?'创建妙招':'去发现'}</button></div>}
-        <div className={`aiws-cards${listView ? ' is-list' : ''}`}>{(isConnector || authorFilter || listView || expanded[section.id]?section.items:section.items.slice(0,2*(columns[section.id]||1))).map(item=>{
+    <div id="aiws-panel" ref={panelRef} onScroll={event=>setScrolled(event.currentTarget.scrollTop>1)} role="tabpanel" aria-label={authorFilter ? `${authorFilter} 的妙招` : isConnector ? '连接器' : undefined} aria-labelledby={isConnector || authorFilter ? undefined : `aiws-scope-${scope}`} data-layout={layout} className="aiws-sections">
+      {!isConnector && !authorFilter && scope==='discover' && anchor==='all' && !ui.query && ui.kind==='all' && <div className="aiws-banner"><img src="/personalized-home-2-0/asset/skills-banner.webp" alt="开学没招，Tabbit 给你妙招，看看大学生都在用什么招" width="2400" height="400"/></div>}
+      {scope==='discover' && sections.every(section=>!section.items.length) ? <div className="aiws-empty"><Search size={24}/><h2>{`没有找到相关${resourceLabel}`}</h2><p>{'试试其他关键词或类型。'}</p><button className="aiw-button" onClick={()=>setUI({query:'',kind:'all',connectorCategory:'all',skillCategory:'all'})}>{'清除筛选'}</button></div> : sections.map(section => <section key={section.id} id={`aiws-section-${section.id}`} data-skill-section={section.id} className="aiws-section" aria-label={section.label}>
+        {scope==='mine' && anchor==='all' && <div className="aiws-section-heading"><h2>{section.label}</h2><span>{section.items.length}</span></div>}
+        {!section.items.length && <div className="aiws-module-empty"><p>{ui.query || ui.kind!=='all' ? `没有符合筛选条件的${resourceLabel}` : isConnector ? '还没有添加连接器' : section.id==='custom' ? '还没有创建妙招' : '还没有安装妙招'}</p><button className="aiw-button" onClick={()=>{if(ui.query || ui.kind!=='all')setUI({query:'',kind:'all',connectorCategory:'all',skillCategory:'all'});else if(section.id==='custom')onCreate();else switchScope('discover');}}>{ui.query || ui.kind!=='all'?'清除筛选':section.id==='custom'?'创建妙招':'去发现'}</button></div>}
+        <div className={isConnector?'aiws-cards':card.grid} data-skill-layout={listView?'list':'card'}>{section.items.map(item=>{
           if (isConnector) return <ConnectorCard key={item.id} item={item} added={addedConnectors.includes(item.id)} onToggle={() => toggleConnector(item.id)}/>;
-          const { Icon, color, fill } = getSkillCardIllustration(item);
+
           const author = item.author === 'Tabbit 官方' ? '官方' : item.author;
-          const typeLabel = SKILL_TYPES.find(([value])=>value===item.skillType)?.[1];
-          const hasCount = Number.isFinite(item.installCount);
-          const usage = <span className="aiws-usage" aria-label={hasCount ? `${item.installCount.toLocaleString('zh-CN')} 人安装` : '安装人数未提供'} title={hasCount ? `${item.installCount.toLocaleString('zh-CN')} 人安装` : '安装人数未提供'}><UserRound size={14} aria-hidden="true"/>{hasCount ? Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(item.installCount) : '—'}{listView && <span>人安装</span>}</span>;
-          const canToggle = !item._publicView && item.type !== 'official' && (item.installed || item.type === 'custom');
-          const hasInstallAction = !['custom','official'].includes(item.type);
-          const installAction = hasInstallAction && <div className="aiws-card-actions"><button className="aiws-install" title={item.installed?'已安装，点击移除':'安装到我的妙招'} aria-label={`${item.installed?'移除已安装':'安装'} ${item.title}`} aria-pressed={item.installed} onClick={()=>onUpdate({...item,type:item.type==='installed'?'community':item.type,installed:!item.installed})}>{item.installed?<Check size={16}/>:<Plus size={16}/>}</button></div>;
-          return <article className={`aiws-card${hasInstallAction ? ' has-install-action' : ''}${canToggle && item.enabled === false ? ' is-disabled' : ''}`} key={item.id} onClick={event => { if (!event.target.closest('button,a,input')) onOpen(item); }}>
-            <div className="aiws-card-main"><button className="aiws-skill-icon" style={{'--aiws-icon-color':color,'--aiws-icon-fill':fill}} aria-label={`查看 ${item.title}详情`} onClick={()=>onOpen(item)}><Icon size={20} strokeWidth={1.7}/></button>
-            <div className="aiws-card-copy"><div className="aiws-card-name"><button className="aiws-card-title" onClick={()=>onOpen(item)} title={item.title}>{item.title}</button></div><p title={item.description}>{item.description}</p></div>
-            {!listView && installAction}
+          const mine=scope==='mine';
+          const category=(mine?SKILL_TYPES:SKILL_CATEGORIES).find(([value])=>value===(mine?item.skillType:item.category))?.[1] || '';
+          const label=category && item.type!=='official' && <span className={card.type}>{category}</span>;
+          const cover=<div className={card.art} aria-hidden="true"><MagazineSkillCover skillId={item.id} title={item.title} category={category}/></div>;
+          const title=<button className={card.title} onClick={()=>onOpen(item)} title={item.title}>{item.title}</button>;
+          const actionLabel=item.type==='custom'?'查看我的妙招':item.installed?'已安装':'安装';
+          const action=!mine && <button className={card.action} data-install={actionLabel==='安装'} aria-label={actionLabel+' '+item.title} disabled={item.installed && item.type!=='custom'}
+            onClick={()=>item.type==='custom'?onOpen(item):onUpdate({...item,installed:true})}>{actionLabel}</button>;
+          return <article className={card.card} key={item.id} data-disabled={mine && item.enabled===false} data-skill-card-id={item.id} onClick={event=>{if(!event.target.closest('button,a,input')) onOpen(item)}}>
+            <div className={card.main}>
+              {listView?cover:<div className={card.cover}>{cover}{action}</div>}
+              <div className={card.copy}>{listView?<div className={card.listTitle}>{title}{label}</div>:title}<p title={item.description}>{item.description}</p></div>
             </div>
-            <div className="aiws-card-meta"><img className="aiws-author-avatar" src={authorAvatar(author)} alt=""/><button className="aiws-author" title={`查看 ${author} 的妙招`} onClick={() => onAuthor?.(item.author)}>{author}</button><span className="aiws-type">{typeLabel}</span>{usage}</div>
-            {listView && installAction}
-            {item.type === 'official' && <div className="aiws-card-management"><span>默认可用 · 自动更新</span></div>}
-            {canToggle && <div className="aiws-card-management"><span>{item.type === 'custom' ? item.publication?.status === 'published' ? '已发布' : '未发布' : '已安装'}</span><button role="switch" aria-checked={item.enabled !== false} aria-label={`${item.enabled === false ? '启用' : '停用'} ${item.title}`} className="aiws-enable-switch" onClick={() => onUpdate({...item,enabled:item.enabled === false})}><span aria-hidden="true"/><span>{item.enabled === false ? '已停用' : '已启用'}</span></button></div>}
+            {(!mine || item.type!=='official') && <div className={card.meta} data-management={mine}>
+              {!listView && !mine && <button className={card.authorEntry} onClick={()=>onAuthor?.(item.author)} title={author}><img className={card.avatar} src={authorAvatar(author)} alt=""/><span className={card.author}>{author}</span></button>}
+              {!listView && label}
+              {!mine && Number.isFinite(item.installCount) && <span className={card.usage} aria-label={item.installCount+' 人安装'}><UserRound size={14}/>{Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(item.installCount)}</span>}
+              {mine && item.type==='custom' && <span>{item.publication?.status==='published'?'已发布':'未发布'}</span>}
+              {mine && <button role="switch" aria-checked={item.enabled!==false} aria-label={(item.enabled===false?'启用 ':'停用 ')+item.title} className="aiws-enable-switch" onClick={()=>onUpdate({...item,enabled:item.enabled===false})}><span/></button>}
+            </div>}
+            {listView&&action}
           </article>;
         })}</div>
       </section>)}

@@ -1,4 +1,6 @@
-export const WINDOW_WALLPAPER_EVENT = "tabbit-window-wallpaper";
+import { createContext } from 'react';
+
+export const WindowWallpaperContext = createContext<((state:WindowWallpaperState) => void) | null>(null);
 export const WALLPAPER_LAYOUT_EVENT = "tabbit-wallpaper-layout";
 
 export type WindowWallpaper = {

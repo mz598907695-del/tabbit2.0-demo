@@ -71,7 +71,6 @@ export default function AIWorkspace({ children, homeTools, wallpaper, reflection
   const previousFocus = useRef(null);
   const activeContent = page !== 'home';
   const activeModule = activeContent && page !== 'overview' && page !== 'conversation';
-  const activeConversation = page === 'conversation' ? workspaceData.chats.find(item => item.id === conversationId) : null;
   const navigationOverlay = compact || sidebarOverlay;
   useEffect(() => { onActivityChange?.(!disabled && Boolean(activeContent || modal || notificationOpen || (navigationOverlay && open))); }, [activeContent, modal, notificationOpen, navigationOverlay, open, disabled, onActivityChange]);
   useEffect(() => { if (disabled) { setModal(null); setNotificationOpen(false); } }, [disabled]);
@@ -240,7 +239,14 @@ export default function AIWorkspace({ children, homeTools, wallpaper, reflection
   useEffect(() => {
     const openWorkspace = event => {
       const nextPage = event.detail?.page;
-      if (!destinations.some(([id]) => id === nextPage) || nextPage === 'home' || nextPage === 'overview') return;
+      if (nextPage === 'home') {
+        setPage('home');
+        setFilter(undefined);
+        setModal(null);
+        setNotificationOpen(false);
+        return;
+      }
+      if (!destinations.some(([id]) => id === nextPage) || nextPage === 'overview') return;
       setContentPage(nextPage);
       setContentVisited(true);
       setNavigationKey(key => key + 1);
@@ -306,10 +312,13 @@ export default function AIWorkspace({ children, homeTools, wallpaper, reflection
         {contentPage === 'bookmarks' && <Suspense fallback={<div role="status">正在打开收藏…</div>}><WorkspaceBookmarksPage embedded active={!disabled && activeModule}/></Suspense>}
       </div>}
       <div className="aiw-page-host aiw-overview-host" hidden={page !== 'overview'} inert={page !== 'overview' || (navigationOverlay && open)}><WorkspaceOverview data={workspaceData} onNavigate={navigate} onNewChat={newChat}/></div>
-      {conversationId && <WorkspaceConversation conversations={workspaceData.chats} conversationId={conversationId} active={!disabled && page === 'conversation'} blocked={Boolean(modal) || (navigationOverlay && open)}/>} 
+      {conversationId && <WorkspaceConversation onRename={updateChat} onNew={newChat}
+        onCreate={(collection, item) => {
+          setWorkspaceData(data => ({...data, [collection]:[item,...data[collection]]}));
+          if (collection === 'chats') setConversationId(item.id);
+        }} conversations={workspaceData.chats} conversationId={conversationId} active={!disabled && page === 'conversation'} blocked={Boolean(modal) || (navigationOverlay && open)}/>}
       <header className="aiw-stage-topbar" aria-label="导航和功能区">
         <button ref={launchRef} className="aiw-launcher" inert={open} aria-hidden={open || undefined} tabIndex={open ? -1 : 0} aria-label="展开 AI 侧边栏" title="AI 侧边栏" aria-expanded="false" onClick={() => { window.clearTimeout(responsiveMotionTimer.current); cancelAnimationFrame(responsiveMotionFrame.current); autoCollapsedSidebar.current = false; openRef.current = true; setOpen(true); }}><SidebarToggleIcon size={16} expanded={false}/></button>
-        {activeConversation && <h1 className="aiw-stage-title" title={activeConversation.title}>{activeConversation.title}</h1>}
         <div ref={setNavigationSlot} className="aiw-secondary-slot" inert={Boolean(modal) || (navigationOverlay && open)}/>
       </header>
     </div></WorkspaceNavigationSlot.Provider>

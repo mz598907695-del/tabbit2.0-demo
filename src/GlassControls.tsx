@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./GlassControls.css";
 import { baseGlassSettings, defaultSpaceGlass, themedGlassSettings, GLASS_THEME_EVENT, GLASS_SPACE_THEME_EVENT } from "./demoDefaults";
 import { SPACE_GESTURE_EVENT, type SpaceGestureProgress } from "./spaceTransition";
-import { presetTintForMode, spaceColors } from "./spaceColors";
+import { presetTintForMode, spaceColors, workspaceFaviconColor } from "./spaceColors";
 import ThemeFillControls from "./ThemeFillControls";
-import { readFillPalette, resolveFillColor, resolveFillOpacity, resolveFillStrength, resolveMergedGradient, updateFillOpacity, updateFillStrength, THEME_FILL_PALETTE_EVENT } from "./themeFillPalette";
+import { resolveWallpaperOpacity, readFillPalette, resolveFillColor, resolveFillOpacity, resolveFillStrength, resolveMergedGradient, updateFillOpacity, updateFillStrength, THEME_FILL_PALETTE_EVENT } from "./themeFillPalette";
 import { readSpaceAppearance } from './personalized-home-2-0/themes/space-appearance-values';
 import { resolveThemeSource } from './themeSelection';
 
@@ -20,7 +20,7 @@ const visualSettings = (settings: Settings, spaceId:string, mode:'light'|'dark' 
   const channels=(hex:string)=>[1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16));
   return {
     tint: [...[1, 3, 5].map((offset) => parseInt(color.slice(offset, offset + 2), 16)), 255 * actualTint(opacity) / 100],
-    opacity:100,
+    opacity:100, wallpaperOpacity:resolveWallpaperOpacity(spaceId),
     gradientTop:channels(merged.top), gradientBottom:channels(merged.bottom),
     clear: settings.clear, veil: settings.veil, highlight: settings.highlight, edge: settings.edge,
   };
@@ -130,7 +130,7 @@ export default function GlassControls({ spaceId, spaceName }: { spaceId: string;
     window.dispatchEvent(new CustomEvent(GLASS_SPACE_THEME_EVENT, { detail:{ spaceId, theme,
       themeSource:resolveThemeSource(theme, localStorage.getItem(`tabbit-glass-theme-source:${spaceId}`)),
       appearance:localStorage.getItem(`tabbit-glass-theme-appearance:${spaceId}`),
-      color:settings.color, tint:settings.tint, strength:resolveFillStrength(spaceId), clear:settings.clear, spaceName } }));
+      color:settings.color, tint:settings.tint, wallpaperOpacity:resolveWallpaperOpacity(spaceId), strength:resolveFillStrength(spaceId), clear:settings.clear, spaceName } }));
   }, [settings.color, settings.tint, settings.clear, spaceId, spaceName, fillRevision]);
   useEffect(() => {
     localStorage.setItem(storageKey, JSON.stringify(settings));
@@ -141,6 +141,9 @@ export default function GlassControls({ spaceId, spaceName }: { spaceId: string;
     const from = renderedGlass;
     const iconThemeColor = spaceColors.find(preset => preset.tintColor === settings.color.toLowerCase())?.color ?? settings.color;
     root.style.setProperty('--tab-theme-color', iconThemeColor);
+    const wallpaper = resolveThemeSource(localStorage.getItem(`tabbit-glass-theme:${spaceId}`) || 'light', localStorage.getItem(`tabbit-glass-theme-source:${spaceId}`)) === 'gallery';
+    root.style.setProperty('--favicon-light', workspaceFaviconColor(settings.color, false, wallpaper));
+    root.style.setProperty('--favicon-dark', workspaceFaviconColor(settings.color, true, wallpaper));
     root.dataset.defaultTabIcon = String(settings.color.toLowerCase() === spaceColors[0].tintColor);
     const switching = renderedSpace !== undefined && renderedSpace !== spaceId;
     // The root still carries the previous space's tokens during this layout pass.
@@ -156,6 +159,7 @@ export default function GlassControls({ spaceId, spaceName }: { spaceId: string;
       renderedGlass = {
         tint: end.tint.map((value, index) => mix(start.tint[index], value)),
         opacity:mix(start.opacity,end.opacity),
+        wallpaperOpacity:mix(start.wallpaperOpacity,end.wallpaperOpacity),
         gradientTop:end.gradientTop.map((value,index)=>mix(start.gradientTop[index],value)),
         gradientBottom:end.gradientBottom.map((value,index)=>mix(start.gradientBottom[index],value)),
         clear: progress < .5 ? start.clear : end.clear,
@@ -167,12 +171,13 @@ export default function GlassControls({ spaceId, spaceName }: { spaceId: string;
       root.style.setProperty("--glass-highlight", String(renderedGlass.highlight / 100));
       root.style.setProperty("--glass-edge", String(renderedGlass.edge / 100));
       root.style.setProperty("--glass-opacity", String(renderedGlass.opacity / 100));
+      root.style.setProperty("--wallpaper-opacity", String(renderedGlass.wallpaperOpacity / 100));
       const [red, green, blue, alpha] = renderedGlass.tint;
       root.style.setProperty("--window-theme-fill", `rgba(${red}, ${green}, ${blue}, ${alpha / 255})`);
       const top=`rgba(${renderedGlass.gradientTop.join(',')},${alpha / 255})`;
       const bottom=`rgba(${renderedGlass.gradientBottom.join(',')},${alpha / 255})`;
       root.style.setProperty('--window-theme-gradient',`linear-gradient(180deg,${top} 0%,${bottom} 100%)`);
-      root.dataset.windowFillMode=resolveThemeSource(localStorage.getItem(`tabbit-glass-theme:${spaceId}`) || 'light',localStorage.getItem(`tabbit-glass-theme-source:${spaceId}`))==='gallery'?'wallpaper':'gradient';
+      root.dataset.windowFillMode = wallpaper ? 'wallpaper' : 'gradient';
     };
     const apply = (progress:number) => applyBetween(from, target, progress);
     const syncGesture = (event:Event) => {

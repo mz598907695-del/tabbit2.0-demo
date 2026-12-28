@@ -1,3 +1,4 @@
+import { useThemePanel } from '../browser/RightPanelContext';
 import { createPortal } from "react-dom";
 import { beginBrowserLayoutChange } from '../browserLayoutMotion';
 import { invoke } from "@tauri-apps/api/core";
@@ -16,7 +17,7 @@ import PageManagerDialog from "./board/PageManagerDialog";
 import ThemeSidebarResizeHandle from './ThemeSidebarResizeHandle';
 import { resolvePreferences } from "./preferences";
 import { spaceColors } from "../spaceColors";
-import { readFillPalette, resolveFillOpacity, resolveFillStrength, THEME_FILL_PREVIEW_EVENT } from "../themeFillPalette";
+import { DEFAULT_WALLPAPER_OPACITY, updateWallpaperOpacity, readFillPalette, resolveFillOpacity, resolveFillStrength, THEME_FILL_PREVIEW_EVENT } from "../themeFillPalette";
 import { normalizeAppIcon } from "./appIcons";
 import { useBoardState, transferBoardItem, applyBoardPageChange } from "./board/state";
 import { getThemeBackground, getThemeSelectionAppearance } from "./themes/appearance";
@@ -60,8 +61,8 @@ export function App({ hostActive = true } = {}) {
   const composerFrameColor = preferences.themeSource === 'color' && spaceColor.toLowerCase() !== baseGlassSettings.color.toLowerCase()
     ? controlColorPreset?.color || spaceColor : null;
   const [frameTint,setFrameTint] = useState(() => resolveFillOpacity(baseGlassSettings.color, document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light', readFillPalette(), baseGlassSettings.tint));
+  const [wallpaperOpacity, setWallpaperOpacity] = useState(DEFAULT_WALLPAPER_OPACITY);
   const [frameStrength,setFrameStrength] = useState(resolveFillStrength);
-  const [frameClear,setFrameClear] = useState(false);
   const [selectedAppIcon, setSelectedAppIcon] = useState(() => {
     const saved = Number.parseInt(localStorage.getItem('tabbit-app-icon-v1') || '0', 10);
     return normalizeAppIcon(saved);
@@ -124,8 +125,8 @@ export function App({ hostActive = true } = {}) {
       }
       if (typeof event.detail?.color === 'string') setSpaceColor(event.detail.color);
       if (typeof event.detail?.tint === 'number') setFrameTint(event.detail.tint);
+      if (typeof event.detail?.wallpaperOpacity === 'number') setWallpaperOpacity(event.detail.wallpaperOpacity);
       if (typeof event.detail?.strength === 'number') setFrameStrength(event.detail.strength);
-      if (typeof event.detail?.clear === 'boolean') setFrameClear(event.detail.clear);
     };
     window.addEventListener(GLASS_SPACE_THEME_EVENT,syncSpaceTheme);
     return () => window.removeEventListener(GLASS_SPACE_THEME_EVENT,syncSpaceTheme);
@@ -161,7 +162,7 @@ export function App({ hostActive = true } = {}) {
   const surfaceAppearanceTheme = wallpaperTransition?.kind === 'selection'
     ? wallpaperTransition.to.appearance || appearanceTheme : appearanceTheme;
   const [composerOpen, setComposerOpen] = useState(false);
-  const [themeOpen, setThemeOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useThemePanel();
   const [themePanelPresent, setThemePanelPresent] = useState(false);
   useEffect(() => {
     // Warm once after the first visit. Closed panels remain inert; repeatedly
@@ -210,7 +211,16 @@ export function App({ hostActive = true } = {}) {
   // Wallpaper follows the whole new-tab shell, independent of the AI sidebar.
   useWindowWallpaperLayout(homeRef);
   const [themePortalHost, setThemePortalHost] = useState(null);
-  useLayoutEffect(() => { setThemePortalHost(homeRef.current?.closest(".browser-content-row") || null); }, []);
+  const settingsScroll = useRef(0);
+  useLayoutEffect(() => {
+    const workarea = preferences.sideBySide && homeRef.current?.closest(".vertical-workarea");
+    settingsScroll.current = themeRef.current?.querySelector('.overlay-customize-settings')?.scrollTop ?? 0;
+    setThemePortalHost(workarea || homeRef.current?.closest(".browser-content-row") || null);
+  }, [preferences.sideBySide]);
+  useLayoutEffect(() => {
+    const settings = themeRef.current?.querySelector('.overlay-customize-settings');
+    if (settings) settings.scrollTop = settingsScroll.current;
+  }, [themePortalHost]);
   const pageContextRef = useRef(null);
   const themeRef = useRef(null);
   const themeTriggerRef = useRef(null);
@@ -360,16 +370,28 @@ export function App({ hostActive = true } = {}) {
     const root = getHomeRoot();
     root.style.setProperty('--accent', controlAccent);
     root.style.setProperty('--checkbox-accent', checkboxAccent);
-    root.style.setProperty('--composer-send-fill', composerFrameColor);
-    root.style.setProperty('--composer-send-icon', composerFrameColor ? 'var(--color-text-white)' : null);
+    // Both the homepage and the docked Chat composer inherit these colors.
+    const host = root.closest('.browser-window') || root;
+    host.style.setProperty('--composer-send-fill', composerFrameColor);
+    host.style.setProperty('--composer-send-icon', composerFrameColor ? 'var(--color-text-white)' : null);
     if (composerFrameColor) root.style.setProperty('--composer-frame-fill', `color-mix(in srgb, ${composerFrameColor} 15%, transparent)`);
     else root.style.removeProperty('--composer-frame-fill');
   }, [controlAccent, checkboxAccent, composerFrameColor]);
 
   useLayoutEffect(() => {
+    document.documentElement.dataset.sideBySide = String(preferences.sideBySide);
     document.documentElement.dataset.largeTabRadius = String(preferences.largeTabRadius);
     document.documentElement.dataset.showBookmarksBar = String(preferences.showBookmarksBar);
-  }, [preferences.largeTabRadius, preferences.showBookmarksBar]);
+  }, [preferences.sideBySide, preferences.largeTabRadius, preferences.showBookmarksBar]);
+
+  useLayoutEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    const pane = homeRef.current?.closest(".vertical-pane");
+    const row = preferences.sideBySide && pane?.querySelector(".address-row");
+    const bounds = row ? row.getBoundingClientRect() : null;
+    const center = bounds ? bounds.top + bounds.height / 2 : null;
+    invoke("align_window_buttons", { center }).catch(error => console.warn("Window button alignment failed", error));
+  }, [preferences.sideBySide]);
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -461,7 +483,6 @@ export function App({ hostActive = true } = {}) {
     setPreferences(current => ({ ...current, theme, themeSource:'gallery', appearance }));
     setSpaceColor(baseGlassSettings.color);
     setFrameTint(baseGlassSettings.tint);
-    setFrameClear(false);
     window.dispatchEvent(new CustomEvent(GLASS_THEME_EVENT, { detail:{ theme, themeSource:'gallery', appearance, ...baseGlassSettings, preset:true, reset:true } }));
   }
   function selectSpaceColor(color, preset) {
@@ -476,15 +497,12 @@ export function App({ hostActive = true } = {}) {
     window.dispatchEvent(new CustomEvent(GLASS_THEME_EVENT, { detail:{ theme, themeSource:'color', color, ...preset, tint:swatch ? dark ? swatch.darkTint : swatch.tint : preset?.tint } }));
   }
   function updateFrameTint(tint, detail = {}) {
-    if (preferences.themeSource === 'gallery') return;
+    if (preferences.themeSource === 'gallery') {
+      updateWallpaperOpacity(tint, spaceIdRef.current);
+      return;
+    }
     setFrameTint(tint);
-    if (typeof detail.clear === 'boolean') setFrameClear(detail.clear);
     window.dispatchEvent(new CustomEvent(GLASS_THEME_EVENT,{detail:{tint, ...detail}}));
-  }
-  function updateFrameClear(clear) {
-    if (preferences.themeSource === 'gallery') return;
-    setFrameClear(clear);
-    window.dispatchEvent(new CustomEvent(GLASS_THEME_EVENT,{detail:{clear}}));
   }
 
   function updateFrameStrength(strength) {
@@ -537,20 +555,18 @@ export function App({ hostActive = true } = {}) {
             onAppearance={selectWindowAppearance}
             spaceColor={spaceColor}
             onSpaceColor={selectSpaceColor}
-            frameTint={frameTint}
+            frameTint={preferences.themeSource === 'gallery' ? wallpaperOpacity : frameTint}
             frameStrength={frameStrength}
             onFrameStrength={updateFrameStrength}
-            frameClear={frameClear}
-            onFrameClear={updateFrameClear}
             onFrameTint={updateFrameTint}
             wallpaperLibrary={wallpaperLibrary}
             onUploadWallpaper={uploadWallpaper}
+            sideBySide={preferences.sideBySide}
+            onSideBySide={(value) => updatePreference("sideBySide", value)}
             largeTabRadius={preferences.largeTabRadius}
             onLargeTabRadius={(value) => updatePreference("largeTabRadius", value)}
             showBookmarksBar={preferences.showBookmarksBar}
             onShowBookmarksBar={(value) => updatePreference("showBookmarksBar", value)}
-            pageWidth={preferences.pageWidth}
-            onPageWidth={value => updatePreference("pageWidth", value)}
             onAutoArrange={() => boardRef.current?.organizeLayout(preferences.pageWidth)}
             selectedAppIcon={selectedAppIcon}
             onAppIcon={setSelectedAppIcon}
@@ -558,8 +574,6 @@ export function App({ hostActive = true } = {}) {
             onClose={closeThemePanel}
             showShortcuts={preferences.shortcuts}
             onShortcuts={setModuleVisible}
-            showPromotion={preferences.promotion}
-            onPromotion={(value) => updatePreference("promotion", value)}
             pageManagement={{ pages: shortcutPages, onOpen: openPageManager }}
           />
           )}
@@ -594,7 +608,6 @@ export function App({ hostActive = true } = {}) {
         pageWidth={preferences.pageWidth}
         showShortcuts={preferences.shortcuts}
         onToggleShortcuts={() => setModuleVisible(!preferences.shortcuts)}
-        appIconIndex={selectedAppIcon}
         spaceColor={spaceColor}
         wallpaper={selectedWallpaper}
         composerProps={{
@@ -668,7 +681,7 @@ export function App({ hostActive = true } = {}) {
     </div>
     </AIWorkspace>
     {themePortalHost && !widgetAI && createPortal(
-      <div className="personalized-home browser-theme-panel-host" data-theme={surfaceAppearanceTheme} data-open={themeOpen} aria-hidden={!themeOpen} inert={!themeOpen} style={{ '--accent': controlAccent }}>
+      <div className="personalized-home browser-theme-panel-host" data-tauri-drag-region data-theme={surfaceAppearanceTheme} data-open={themeOpen} aria-hidden={!themeOpen} inert={!themeOpen} style={{ '--accent': controlAccent }}>
         {themeSidebar}
       </div>, themePortalHost
     )}

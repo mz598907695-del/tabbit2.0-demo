@@ -4,7 +4,7 @@ import { Globe } from "../icons";
 import { getShortcutIconCandidates } from './shortcut-icon.js';
 import { shortcutIconCache } from './shortcut-icon-cache.js';
 
-function IconArtwork({ item, size, iconSize, appearanceTheme, candidates }) {
+function IconArtwork({ item, size, iconSize, appearanceTheme, candidates, fallback }) {
   const [{ index, loaded }, setArtwork] = useState(() => shortcutIconCache.resolve(candidates));
   const src = candidates[index];
   const imageReady = useCallback(() => {
@@ -21,7 +21,7 @@ function IconArtwork({ item, size, iconSize, appearanceTheme, candidates }) {
   const dimension = inset === null ? size : 50 - inset * 2;
 
   return <span className="shortcut-icon-artwork" data-size={iconSize} aria-hidden="true" style={{ position: 'relative', display: 'grid', placeItems: 'center', width: dimension, height: dimension, '--shortcut-artwork-inset': `${inset ?? 0}px` }}>
-    {!loaded && (letter ? <span className="shortcut-fallback" style={{ fontSize: dimension * .8, lineHeight: 1 }}>{letter}</span> : <Globe size={dimension} strokeWidth={1.5} />)}
+    {!loaded && (fallback ?? (letter ? <span className="shortcut-fallback" style={{ fontSize: dimension * .8, lineHeight: 1 }}>{letter}</span> : <Globe size={dimension} strokeWidth={1.5} />))}
     {src && <img key={src} ref={imageRef} src={src} width={dimension} height={dimension} alt="" draggable={false} referrerPolicy="no-referrer"
       style={{ position: 'absolute', inset: 0, width: dimension, height: dimension, objectFit: 'contain', opacity: loaded ? 1 : 0, filter: monochrome ? 'brightness(0) invert(.95)' : 'none' }}
       onLoad={imageReady} onError={() => {
@@ -31,9 +31,9 @@ function IconArtwork({ item, size, iconSize, appearanceTheme, candidates }) {
   </span>;
 }
 
-export default function ShortcutIcon({ item = {}, size = 24, iconSize = 'small', appearanceTheme = 'light' }) {
+export default function ShortcutIcon({ item = {}, size = 24, iconSize = 'small', appearanceTheme = 'light', fallback }) {
   const candidates = getShortcutIconCandidates(item, appearanceTheme);
-  return <IconArtwork key={candidates.join('\n')} item={item} size={size} iconSize={iconSize} appearanceTheme={appearanceTheme} candidates={candidates} />;
+  return <IconArtwork key={candidates.join('\n')} item={item} size={size} iconSize={iconSize} appearanceTheme={appearanceTheme} candidates={candidates} fallback={fallback} />;
 }
 
 /** The same 50px surface in the board, catalogue and custom-add preview. */

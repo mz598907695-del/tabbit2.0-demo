@@ -1,4 +1,4 @@
-import { Ellipsis, Folder } from '../../icons';
+import BookmarkGlyph from './BookmarkGlyph';
 
 import BookmarkSiteIcon from './BookmarkSiteIcon';
 
@@ -33,11 +33,11 @@ export default function BookmarkRow({ node, index, siblings, column = false, act
     }}>
     <div role="gridcell" className="bkm-row-check"><input type="checkbox" aria-label={`选择 ${node.title}`} checked={selected} onClick={event => { event.stopPropagation(); select(node.id, event, true, siblings); }} onChange={() => {}}/></div>
     <div role="gridcell" className="bkm-item-main">
-      <span className="bkm-item-icon">{folder ? <Folder size={16} strokeWidth={1.5}/> : <BookmarkSiteIcon node={node}/>}</span>
+      <span className="bkm-item-icon">{folder ? <BookmarkGlyph name="folder"/> : <BookmarkSiteIcon node={node}/>}</span>
       <button className="bkm-item-name" title={[node.title, node.note || node.description, !folder && node.url].filter(Boolean).join('\n')} onClick={activate} onDoubleClick={event => { if (column && !folder) { event.stopPropagation(); openNode(node); } }}>{node.title}</button>
     </div>
     {!column && <div role="gridcell" className={`bkm-row-address${folder ? ' is-folder-count' : ''}`} title={folder ? `直接包含 ${count} 项；进入文件夹查看` : node.url}>{address}</div>}
     {column && folder && <span className="bkm-column-count" title={`包含 ${count} 项`}>{count}</span>}
-    <div role="gridcell" className="bkm-row-actions"><button className="bkm-icon bkm-row-menu" aria-label={`${node.title} 更多操作`} onClick={event => itemMenu(event, [node.id], node)}><Ellipsis size={16}/></button></div>
+    <div role="gridcell" className="bkm-row-actions"><button className="bkm-icon bkm-row-menu" aria-label={`${node.title} 更多操作`} onClick={event => itemMenu(event, [node.id], node)}><BookmarkGlyph name="ellipsis"/></button></div>
   </div>;
 }

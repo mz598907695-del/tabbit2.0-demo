@@ -5,9 +5,8 @@ import { getBundledWallpaper } from './themes/officialWallpapers';
 import { officialWallpapers as officialThemes, communityWallpapers as communityThemes, isOfficialWallpaperTheme, isCommunityWallpaperTheme } from './themes/officialWallpapers';
 import WallpaperMedia from './themes/WallpaperMedia';
 import { BoardConfirm } from './board/BoardDialogs';
-import SettingSegments from './SettingSegments';
 import { spaceColors } from '../spaceColors';
-import { fillOpacityToSlider, sliderToFillOpacity } from '../themeFillPalette';
+import { DEFAULT_WALLPAPER_OPACITY, fillOpacityToSlider, sliderToFillOpacity } from '../themeFillPalette';
 import { APP_ICON_OPTIONS } from './appIcons';
 import './overlays.css';
 
@@ -37,20 +36,17 @@ export function ThemePanel({
   onFrameTint,
   frameStrength = 0,
   onFrameStrength,
-  onFrameClear,
+  sideBySide,
+  onSideBySide,
   wallpaperLibrary,
   onUploadWallpaper,
   onClose,
   showShortcuts,
   onShortcuts,
-  showPromotion,
-  onPromotion,
   largeTabRadius = true,
   onLargeTabRadius,
   showBookmarksBar = true,
   onShowBookmarksBar,
-  pageWidth = 'standard',
-  onPageWidth,
   onAutoArrange,
   selectedAppIcon = 0,
   onAppIcon,
@@ -237,21 +233,21 @@ export function ThemePanel({
         }
       }}
     >
-      <div className="overlay-panel-pages" data-view={view}>
-        <div className="overlay-panel-page overlay-panel-page-settings" aria-hidden={view !== "settings"} inert={view !== "settings"}>
-          <div className="overlay-panel-heading">
-            <h2>自定义 Tabbit</h2>
+      <div className="overlay-panel-pages" data-tauri-drag-region data-view={view}>
+        <div className="overlay-panel-page overlay-panel-page-settings" data-tauri-drag-region aria-hidden={view !== "settings"} inert={view !== "settings"}>
+          <div className="overlay-panel-heading" data-tauri-drag-region>
+            <h2 data-tauri-drag-region>自定义 Tabbit</h2>
             <button className="overlay-icon-button overlay-panel-close" type="button" aria-label="关闭主题设置" onClick={onClose}>
               <X size={16} />
             </button>
           </div>
-        <div ref={settingsRef} className="overlay-customize-settings">
-          <section className="overlay-settings-group overlay-appearance-group" aria-labelledby={`${panelId}-appearance-heading`}>
-            <div className="overlay-appearance-heading">
-              <h3 id={`${panelId}-appearance-heading`}>主题外观</h3>
+        <div ref={settingsRef} className="overlay-customize-settings" data-tauri-drag-region>
+          <section className="overlay-settings-group overlay-appearance-group" data-tauri-drag-region aria-labelledby={`${panelId}-appearance-heading`}>
+            <div className="overlay-appearance-heading" data-tauri-drag-region>
+              <h3 data-tauri-drag-region id={`${panelId}-appearance-heading`}>主题外观</h3>
               {gallerySelected && <span className="overlay-theme-appearance-hint">随图片切换</span>}
             </div>
-            <div className="overlay-appearance-options" role="group" aria-label="主题外观">
+            <div className="overlay-appearance-options" data-tauri-drag-region role="group" aria-label="主题外观">
               {[
                 { value:'system', label:'自动', image:'/personalized-home-2-0/asset/images/appearance-auto.webp' },
                 { value:'light', label:'浅色', image:'/personalized-home-2-0/asset/images/appearance-light.webp' },
@@ -270,7 +266,7 @@ export function ThemePanel({
                 </button>
               ))}
             </div>
-            <div className="overlay-settings-card overlay-space-colors" role="group" aria-label="空间主题">
+            <div className="overlay-settings-card overlay-space-colors" data-tauri-drag-region role="group" aria-label="空间主题">
               {palette.map(({name:label,color,value:colorValue,tint,darkTint}) => {
                 const selected = !gallerySelected && spaceColor.toLowerCase() === colorValue.toLowerCase();
                 return <button key={label} type="button" className="overlay-space-swatch" style={{ '--space-swatch':color }} aria-label={`空间颜色：${label}`} title={label} aria-pressed={selected} onClick={() => onSpaceColor?.(colorValue, { tint:resolvedAppearance === 'dark' ? darkTint : tint, clear:false, preset:true })}/>;
@@ -280,34 +276,26 @@ export function ThemePanel({
               </button>
             </div>
           </section>
-          <fieldset className="overlay-settings-group overlay-frame-settings" aria-labelledby={`${panelId}-glass-heading`}>
-            <div className="overlay-settings-group-heading">
-              <h3 id={`${panelId}-glass-heading`}>主框架效果</h3>
+          <fieldset className="overlay-settings-group overlay-frame-settings" data-tauri-drag-region aria-labelledby={`${panelId}-glass-heading`}>
+            <div className="overlay-settings-group-heading" data-tauri-drag-region>
+              <h3 data-tauri-drag-region id={`${panelId}-glass-heading`}>主框架效果</h3>
               <button
                 type="button"
                 className="overlay-frame-reset"
                 aria-label="重置主框架效果"
                 title="重置主框架效果"
                 onClick={() => {
-                  const defaultTint = 80;
-                  onFrameStrength?.(20);
-                  onFrameTint?.(defaultTint, { clear:false, preset:true, reset:true });
+                  if (gallerySelected) return onFrameTint?.(DEFAULT_WALLPAPER_OPACITY);
+                  onFrameStrength?.(0);
+                  onFrameTint?.(20, { clear:false, preset:true, reset:true });
                 }}
               >
                 <RefreshCw size={14} />
               </button>
             </div>
-            <div className="overlay-settings-card overlay-frame-card" style={{ '--overlay-space-color':selectedSwatchColor }}>
-              <SettingSegments
-                label="玻璃底层（固定）"
-                value='regular'
-                disabled
-                options={[{ value:'regular', label:'标准' }, { value:'clear', label:'通透' }]}
-                onChange={value => onFrameClear?.(value === 'clear')}
-              />
-              <div className="overlay-frame-divider" aria-hidden="true" />
-              <div className="overlay-opacity-setting">
-                <div className="overlay-slider-heading">
+            <div className="overlay-settings-card overlay-frame-card" data-tauri-drag-region style={{ '--overlay-space-color':selectedSwatchColor }}>
+              <div className="overlay-opacity-setting" data-tauri-drag-region>
+                <div className="overlay-slider-heading" data-tauri-drag-region>
                   <label className="overlay-setting-label" htmlFor={`${panelId}-strength`}>饱和度</label>
                   <output htmlFor={`${panelId}-strength`} aria-label="饱和度当前值">{Number(frameStrength.toFixed(2))}%</output>
                 </div>
@@ -331,9 +319,9 @@ export function ThemePanel({
                   <span className="overlay-range-thumb" aria-hidden="true" />
                 </div>
               </div>
-              <div className="overlay-opacity-setting">
-                <div className="overlay-slider-heading">
-                  <label className="overlay-setting-label" htmlFor={`${panelId}-opacity`}>透明度</label>
+              <div className="overlay-opacity-setting" data-tauri-drag-region>
+                <div className="overlay-slider-heading" data-tauri-drag-region>
+                  <label className="overlay-setting-label" htmlFor={`${panelId}-opacity`}>{gallerySelected ? '壁纸透明度' : '透明度'}</label>
                   <output htmlFor={`${panelId}-opacity`} aria-label="透明度当前值">{Number(frameSlider.toFixed(2))}%</output>
                 </div>
                 <div className="overlay-range-control" style={{
@@ -343,14 +331,13 @@ export function ThemePanel({
                 }}>
                   <input
                     id={`${panelId}-opacity`}
-                    disabled={gallerySelected}
                     type="range"
                     min="0"
                     max="100"
                     step="1"
                     value={frameSlider}
                     onChange={event => onFrameTint?.(sliderToFillOpacity(Number(event.target.value)))}
-                    aria-label="主框架透明度"
+                    aria-label={gallerySelected ? '壁纸透明度' : '主框架透明度'}
                     aria-valuetext={`${Number(frameSlider.toFixed(2))}%`}
                   />
                   <span className="overlay-range-thumb" aria-hidden="true" />
@@ -358,53 +345,47 @@ export function ThemePanel({
               </div>
             </div>
           </fieldset>
-          <section className="overlay-settings-group" aria-labelledby={`${panelId}-layout-heading`}>
-            <h3 id={`${panelId}-layout-heading`}>布局</h3>
-            <div className="overlay-settings-card overlay-layout-card">
-              <label className="overlay-setting-row overlay-toggle-row">
-                <span className="overlay-setting-label">超宽模式</span>
-                <input type="checkbox" checked={pageWidth === 'wide'} onChange={event => onPageWidth?.(event.target.checked ? 'wide' : 'standard')} aria-label="超宽模式" />
+          <section className="overlay-settings-group" data-tauri-drag-region aria-labelledby={`${panelId}-layout-heading`}>
+            <h3 data-tauri-drag-region id={`${panelId}-layout-heading`}>布局</h3>
+            <div className="overlay-settings-card overlay-layout-card" data-tauri-drag-region>
+              <label className="overlay-setting-row overlay-toggle-row vertical-layout-setting">
+                <span className="overlay-setting-label">左右布局</span>
+                <input type="checkbox" checked={sideBySide} onChange={event => onSideBySide(event.target.checked)} />
                 <span className="overlay-toggle-track" aria-hidden="true" />
               </label>
-              <div className="overlay-layout-divider" aria-hidden="true" />
+              <div className="overlay-layout-divider vertical-layout-setting" data-tauri-drag-region aria-hidden="true" />
               <label className="overlay-setting-row overlay-toggle-row">
                 <span className="overlay-setting-label">标签页大圆角</span>
                 <input type="checkbox" checked={largeTabRadius} onChange={event => onLargeTabRadius?.(event.target.checked)} aria-label="标签页大圆角" />
                 <span className="overlay-toggle-track" aria-hidden="true" />
               </label>
-              <div className="overlay-layout-divider" aria-hidden="true" />
+              <div className="overlay-layout-divider" data-tauri-drag-region aria-hidden="true" />
               <label className="overlay-setting-row overlay-toggle-row">
                 <span className="overlay-setting-label">显示收藏夹栏</span>
                 <input type="checkbox" checked={showBookmarksBar} onChange={event => onShowBookmarksBar?.(event.target.checked)} />
                 <span className="overlay-toggle-track" aria-hidden="true" />
               </label>
-              <div className="overlay-layout-divider" aria-hidden="true" />
+              <div className="overlay-layout-divider" data-tauri-drag-region aria-hidden="true" />
               <label className="overlay-setting-row overlay-toggle-row">
                 <span className="overlay-setting-label">快捷方式与小组件</span>
                 <input type="checkbox" checked={Boolean(showShortcuts)} onChange={event => onShortcuts?.(event.target.checked)} aria-label="显示快捷方式与小组件" />
                 <span className="overlay-toggle-track" aria-hidden="true" />
               </label>
-              <div className="overlay-layout-divider" aria-hidden="true" />
-              <div className="overlay-setting-row overlay-layout-action-row">
+              <div className="overlay-layout-divider" data-tauri-drag-region aria-hidden="true" />
+              <div className="overlay-setting-row overlay-layout-action-row" data-tauri-drag-region>
                 <span className="overlay-setting-label">一键整理卡片</span>
                 <button type="button" className="overlay-layout-text-action" disabled={!showShortcuts} onClick={onAutoArrange}>整理</button>
               </div>
-              <div className="overlay-layout-divider" aria-hidden="true" />
-              <label className="overlay-setting-row overlay-toggle-row">
-                <span className="overlay-setting-label">活动卡片</span>
-                <input type="checkbox" checked={Boolean(showPromotion)} onChange={event => onPromotion?.(event.target.checked)} aria-label="显示活动卡片" />
-                <span className="overlay-toggle-track" aria-hidden="true" />
-              </label>
             </div>
           </section>
-          <section className="overlay-settings-group" aria-labelledby={`${panelId}-app-icons-heading`}>
-            <div className="overlay-settings-group-heading overlay-app-icon-heading">
-              <h3 id={`${panelId}-app-icons-heading`}>应用图标</h3>
+          <section className="overlay-settings-group" data-tauri-drag-region aria-labelledby={`${panelId}-app-icons-heading`}>
+            <div className="overlay-settings-group-heading overlay-app-icon-heading" data-tauri-drag-region>
+              <h3 data-tauri-drag-region id={`${panelId}-app-icons-heading`}>应用图标</h3>
               <button type="button" className="overlay-app-icon-unlock" onClick={onDefaultBrowserUnlock}>
                 <span><span className="overlay-app-icon-unlock-action" style={{ color:gallerySelected ? undefined : palette[selectedSwatchIndex]?.linkColor }}>设置为默认浏览器</span>，即可解锁</span>
               </button>
             </div>
-            <div className="overlay-app-icon-placeholders" aria-label="应用图标">
+            <div className="overlay-app-icon-placeholders" data-tauri-drag-region aria-label="应用图标">
               <span className="overlay-app-icon-selection-card" style={{ '--app-icon-column':selectedAppIconPosition % 5, '--app-icon-row':Math.floor(selectedAppIconPosition / 5) }} aria-hidden="true" />
               {APP_ICON_OPTIONS.map((index, position) => (
                 <button key={index} type="button" className="overlay-app-icon-placeholder" aria-label={`应用图标 ${position + 1}`} aria-pressed={selectedAppIcon === index} onClick={() => onAppIcon?.(index)}>
@@ -418,8 +399,8 @@ export function ThemePanel({
           </section>
         </div>
         </div>
-        <div className="overlay-panel-page overlay-panel-page-themes" aria-hidden={view !== "themes"} inert={view !== "themes"}>
-          <div className="overlay-panel-heading is-subpage">
+        <div className="overlay-panel-page overlay-panel-page-themes" data-tauri-drag-region aria-hidden={view !== "themes"} inert={view !== "themes"}>
+          <div className="overlay-panel-heading is-subpage" data-tauri-drag-region>
             <div className="overlay-subpage-leading">
               <button ref={backRef} className="overlay-icon-button overlay-panel-back" type="button" aria-label="返回自定义设置" onClick={() => setView("settings")}>
                 <ChevronLeft size={16} />

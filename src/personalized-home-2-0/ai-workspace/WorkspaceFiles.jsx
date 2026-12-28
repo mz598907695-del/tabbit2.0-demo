@@ -1,3 +1,4 @@
+import SegmentedControl from './SegmentedControl';
 import WorkspaceListDivider from './WorkspaceListDivider';
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { OutputDownload, OutputShare, FileText, Folder, Globe, Image, MessageCircleReply, Paperclip, PanelsTopLeft, Sparkles, Table2 } from '../icons';
@@ -13,7 +14,13 @@ import WorkspaceAICardPreview from './WorkspaceAICardPreview';
 const TYPE_ICONS = { all: Folder, web: Globe, doc: FileText, image: Image, table: Table2, other: Paperclip, card: Sparkles, board: PanelsTopLeft };
 
 export function WorkspaceFilesHeader({ ui, setUI, onCreate, onRefresh }) {
-  return <WorkspacePageHeader page="files" title={ui.filter === 'card' ? 'AI 卡片' : 'AI 输出物'} action={ui.filter === 'card' ? '添加 AI 卡片' : '创建输出物'} onAction={onCreate} tabs={PAGE_TABS.files} ui={ui} setUI={setUI} hasViews onRefresh={onRefresh}/>;
+  const tabs=ui.outputs ? [['all','全部'],['theme','自定义主题'],['card','AI 卡片'],['board','AI 看板']]
+    : PAGE_TABS.files.filter(([key])=>!['card','board'].includes(key));
+  const navigation=<SegmentedControl className="aiws-resource-switch" label="AI 资产" value={ui.outputs?'outputs':'files'}
+    options={[{value:'files',label:'文件',Icon:Folder},{value:'outputs',label:'个性化资产',Icon:PanelsTopLeft}]}
+    onChange={value=>setUI({outputs:value==='outputs',filter:'all',query:''})}/>;
+  return <WorkspacePageHeader page="files" title="AI 资产" navigation={navigation} action={ui.outputs?'创建':undefined}
+    onAction={onCreate} tabs={tabs} ui={ui} setUI={setUI} hasViews onRefresh={onRefresh}/>;
 }
 
 function FileThumbnail({ item }) {
@@ -117,14 +124,14 @@ export function WorkspaceFiles({ items, ui, onOpen, selectedId, chats, onNavigat
       : ui.view === 'grid' ? <div key="file-masonry" className="aiwf-masonry" ref={masonryRef}>{orderedItems.map(item => <article className={`aiwf-card ${selectedId === item.id ? 'is-previewed' : ''}`} key={item.id}>
         <button className="aiwf-card-open" aria-label={`预览 ${item.title}`} onClick={() => onOpen(item)}>
           <div className={`aiwf-card-preview aiwf-ratio-${item.type}`}><FileThumbnail item={item}/></div>
-          <div className="aiwf-card-copy"><span className="aiwf-card-title" title={item.title}>{item.title}</span><span className="aiwf-card-description">{TYPE_LABELS[item.type] || '其他'}</span></div>
+          <div className="aiwf-card-copy"><span className="aiwf-card-title" title={item.title}>{item.title}</span><span className="aiwf-card-description">{item.type==='theme'?'自定义主题':TYPE_LABELS[item.type] || '其他'}</span></div>
         </button>
         <FileActions item={item} chats={chats} onNavigate={onNavigate} onNotice={onNotice} onShare={onShare}/>
       </article>)}</div>
       : <div className="aiwf-table-scroll"><table className="aiwf-table"><colgroup><col/><col className="aiwf-type-column"/><col className="aiwf-date-column"/><col className="aiwf-actions-column"/></colgroup><thead><tr><th scope="col">名称</th><th scope="col">类型</th><th scope="col">创建时间</th><th scope="col">操作</th></tr><WorkspaceListDivider columns={4}/></thead><tbody>
         {orderedItems.map((item, index) => <React.Fragment key={item.id}><tr className={selectedId === item.id ? 'is-previewed' : ''}>
         <td><button className="aiwf-file-name" aria-label={`预览 ${item.title}`} title={item.title} onClick={() => onOpen(item)}><span className="aiwf-list-thumbnail"><FileThumbnail item={item}/></span><span className="aiwf-list-title">{item.title}</span></button></td>
-        <td>{TYPE_LABELS[item.type] || '其他'}</td><td><time>{formatWorkspaceOutputDate(item) || '—'}</time></td><td><FileActions item={item} chats={chats} onNavigate={onNavigate} onNotice={onNotice} onShare={onShare}/></td>
+        <td>{item.type==='theme'?'自定义主题':TYPE_LABELS[item.type] || '其他'}</td><td><time>{formatWorkspaceOutputDate(item) || '—'}</time></td><td><FileActions item={item} chats={chats} onNavigate={onNavigate} onNotice={onNotice} onShare={onShare}/></td>
       </tr>{index < orderedItems.length - 1 && <WorkspaceListDivider columns={4}/>}</React.Fragment>)}</tbody></table></div>}
   </div>;
 }

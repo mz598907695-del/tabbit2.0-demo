@@ -37,7 +37,6 @@
 :scope[data-theme="dark"] .brand-mark-tinted {
   background: color-mix(in srgb, var(--brand-mark-color) 80%, transparent);
 }
-.brand-mark-app-icon { object-fit:contain; }
 :scope[data-theme="dark"] .brand-mark-default {
   background: rgb(0 0 0 / 12%);
   mix-blend-mode: normal;

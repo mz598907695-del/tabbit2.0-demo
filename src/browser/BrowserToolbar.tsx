@@ -5,7 +5,7 @@ import { tabAddressFor } from '../tabAddresses';
 import profileAvatar from '../assets/profile-avatar.webp';
 import { SpaceContext } from './SpaceContext';
 import { IconFont, SiteFavicon } from './BrowserIcons';
-import BrowserExtensions from './BrowserExtensions';
+import BrowserExtensions, {useToolbarPanel} from './BrowserExtensions';
 
 const bookmarks: { label: string; folder?: boolean; site?: string }[] = [
   { label: "美团", folder: true }, { label: "个人收藏", folder: true },
@@ -13,8 +13,9 @@ const bookmarks: { label: string; folder?: boolean; site?: string }[] = [
   { label: "purposetalent", site: "purposetalent" }, { label: "trickle", site: "trickle" },
   { label: "Grok", site: "grok" }, { label: "Claude", site: "claude" },
 ];
-export default function WindowToolbar({ isNewTab, tabId, leading, showBookmarks = true }: { isNewTab: boolean; tabId: string; leading?:React.ReactNode; showBookmarks?:boolean }) {
+export default function WindowToolbar({ chatOpen,onChat,isNewTab, tabId, leading, showBookmarks = true }: { chatOpen:boolean; onChat:()=>void; isNewTab: boolean; tabId: string; leading?:React.ReactNode; showBookmarks?:boolean }) {
   const { plan, selectedSpace } = useContext(SpaceContext);
+  const tools = useToolbarPanel();
   const addressKey = `${plan}:${selectedSpace}:${tabId}`;
   const inputRef = useRef<HTMLInputElement>(null);
   const profileButtonRef = useRef<HTMLButtonElement>(null);
@@ -28,6 +29,15 @@ export default function WindowToolbar({ isNewTab, tabId, leading, showBookmarks 
   const addressDrag = useRef<{x:number; y:number} | null>(null);
   const addressWasDragged = useRef(false);
   useEffect(() => {
+    // Drag regions can suppress the browser's default focus transfer.
+    const blurOutside = (event:PointerEvent) => {
+      const field = inputRef.current?.closest('.address-field');
+      const focused = document.activeElement;
+      if (field && focused instanceof HTMLElement && field.contains(focused) && !event.composedPath().includes(field)) {
+        focused.blur();
+      }
+    };
+    window.addEventListener("pointerdown", blurOutside, true);
     const move = (event:PointerEvent) => {
       const start = addressDrag.current;
       if (!start || !(event.buttons & 1)) return;
@@ -41,7 +51,13 @@ export default function WindowToolbar({ isNewTab, tabId, leading, showBookmarks 
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", end);
     window.addEventListener("blur", end);
-    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", end); window.removeEventListener("pointercancel", end); window.removeEventListener("blur", end); };
+    return () => {
+      window.removeEventListener("pointerdown", blurOutside, true);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      window.removeEventListener("blur", end);
+    };
   }, []);
 
   const [addresses, setAddresses] = useState<Record<string, string>>({});
@@ -65,19 +81,20 @@ export default function WindowToolbar({ isNewTab, tabId, leading, showBookmarks 
         <input ref={inputRef} className="address-input" aria-label="地址栏" placeholder="搜索或输入网址" value={addresses[addressKey] ?? tabAddressFor(tabId)} onChange={(event) => setAddresses((current) => ({ ...current, [addressKey]: event.target.value }))} spellCheck={false} autoComplete="off"/>
         <div className="address-field-actions">
           <button type="button" aria-label="收藏当前页面"><IconFont name="xingxing"/></button>
-          <button type="button" aria-label="语言"><IconFont name="yuyan_zhongwen_yingwen"/></button>
+          <button type="button" aria-label="翻译此页" title="翻译此页" aria-haspopup="dialog" aria-expanded={tools.kind==='translate'} onClick={e=>tools.toggle(e.currentTarget,'translate')}><IconFont name="yuyan_zhongwen_yingwen"/></button>
         </div>
       </div>
       <div className="toolbar-actions address-actions-right" data-tauri-drag-region>
         <div className="toolbar-primary" data-tauri-drag-region>
-          <BrowserExtensions/>
-          <span className="toolbar-extensions-divider" aria-hidden="true"/>
+          <BrowserExtensions tools={tools}/>
+          <span className="toolbar-extensions-divider" data-tauri-drag-region aria-hidden="true"/>
           <button ref={profileButtonRef} className="toolbar-icon-button" aria-label="个人资料" aria-haspopup="dialog" aria-expanded={profileOpen} onClick={() => { setMoreOpen(false); setIdeasOpen(false); setProfileOpen(open => !open); }}><img className="toolbar-avatar" src={profileAvatar} alt="" draggable={false}/></button>
           <button ref={moreButtonRef} className="toolbar-icon-button" aria-label="更多" aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => { setProfileOpen(false); setIdeasOpen(false); setMoreOpen(open => !open); }}><IconFont name="dian_shenglvehao"/></button>
         </div>
         <button ref={ideasButtonRef} className="toolbar-icon-button" aria-label="妙招" aria-haspopup="dialog" aria-expanded={ideasOpen} onClick={() => { setProfileOpen(false); setMoreOpen(false); setIdeasOpen(open => !open); }}><IconFont name="dengpao_xiangfa"/></button>
-        <button className="chat-button"><span className="chat-button-icon" aria-hidden="true"/><span>Chat</span></button>
+        <button className="chat-button" aria-label={chatOpen?"关闭对话面板":"Chat"} aria-expanded={chatOpen} onClick={onChat}><span className="chat-button-icon" aria-hidden="true"/><span>Chat</span></button>
       </div>
+      {tools.panel(tabAddressFor(tabId))}
       {profileOpen && profileButtonRef.current && <ToolbarMenu kind="profile" anchor={profileButtonRef.current} onClose={() => setProfileOpen(false)}/>}
       {moreOpen && moreButtonRef.current && <ToolbarMenu kind="more" anchor={moreButtonRef.current} onClose={() => setMoreOpen(false)}/>}
       {ideasOpen && ideasButtonRef.current && <ToolbarMenu kind="ideas" anchor={ideasButtonRef.current} onClose={closeIdeas}/>}

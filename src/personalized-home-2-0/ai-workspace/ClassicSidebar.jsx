@@ -10,7 +10,7 @@ import { HistoryActionDialog, HistoryGroup, HistoryMenu, HistorySourceTabs } fro
 const navigationEntries = [
   ['skills', '妙招·连接器'],
   ['tasks', '定时任务'],
-  ['files', 'AI 输出物'],
+  ['files', 'AI 资产'],
   ['bookmarks', '收藏管理'],
   ['shares', '分享管理'],
 ];
@@ -75,7 +75,16 @@ export default function ClassicSidebar({ page, data, active = true, activeConver
   const [action, setAction] = useState(null);
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState([]);
-  const [source, setSource] = useState('cloud');
+  const activeSource = data.chats.find(chat=>chat.id===activeConversationId)?.type;
+  const [source, setSource] = useState(()=>activeSource || (localStorage.getItem('ai-history-source')==='local'?'local':'cloud'));
+  useEffect(()=>{
+    if (!activeSource) return;
+    setSource(activeSource);
+  },[activeSource,activeConversationId]);
+  useEffect(()=>{
+    localStorage.setItem('ai-history-source',source);
+    setSelected([]);
+  },[source]);
   const recentPanelId = useId();
   const [search, setSearch] = useState('');
   const searching = Boolean(search.trim());
@@ -98,7 +107,8 @@ export default function ClassicSidebar({ page, data, active = true, activeConver
       setMenu(current => current?.id === 'navigation' ? current : { anchor, id: 'navigation', hover: true });
     }, 150);
   }
-  const selectedIds = new Set(selected.filter(id => visibleChats.some(chat => chat.id === id)));
+  const selectable = visibleChats.filter(chat=>chat.type===source);
+  const selectedIds = new Set(selected.filter(id => selectable.some(chat => chat.id === id)));
   const restoreFocus = useCallback(() => requestAnimationFrame(() => {
     const target = focusTarget.current;
     const row = target?.id && scrollRef.current?.querySelector(`[data-chat-id="${CSS.escape(target.id)}"] .aiwc-row-more`);
@@ -126,7 +136,7 @@ export default function ClassicSidebar({ page, data, active = true, activeConver
   }
   function startEditing() {
     setMenu(null); setSelected([]); setEditing(true);
-    requestAnimationFrame(() => scrollRef.current?.querySelector('input[type="checkbox"]')?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => scrollRef.current?.querySelector('input[type="checkbox"]:not(:disabled)')?.focus({ preventScroll: true }));
   }
   function editingKeyDown(event) {
     if (event.key === 'Escape' && editing && !menu && !action) {
@@ -170,8 +180,8 @@ export default function ClassicSidebar({ page, data, active = true, activeConver
     { label: '重命名', iconName: 'bi_qianbixian', onClick: () => { setMenu(null); setAction({ type: 'rename', record: menuRecord }); } },
     { label: '删除', Icon: Trash2, danger: true, onClick: () => { setMenu(null); setAction({ type: 'delete', record: menuRecord }); } },
   ] : editing ? [
-    { label: selectedIds.size === visibleChats.length ? '取消全选' : '全选', Icon: ListChecks, disabled: !visibleChats.length, onClick: () => { setSelected(selectedIds.size === visibleChats.length ? [] : visibleChats.map(chat => chat.id)); closeMenu(true); } },
-  ] : [{ label: '批量编辑', Icon: BatchListChecks, disabled: !visibleChats.length, onClick: startEditing }];
+    { label: selectedIds.size === selectable.length ? '取消全选' : '全选', Icon: ListChecks, disabled: !selectable.length, onClick: () => { setSelected(selectedIds.size === selectable.length ? [] : selectable.map(chat => chat.id)); closeMenu(true); } },
+  ] : [{ label: '批量编辑', Icon: BatchListChecks, disabled: !selectable.length, onClick: startEditing }];
   useEffect(() => { if (!active) { setMenu(null); setAction(null); } }, [active]);
   const unread = data.notifications.filter(item => item.unread).length;
   const [visible, setVisible] = useState(() => !document.hidden);
@@ -210,8 +220,8 @@ export default function ClassicSidebar({ page, data, active = true, activeConver
           setMenu({ anchor, id: 'navigation', hover: false, keyboard: event.detail === 0 });
         }}><span className="aiwc-nav-leading"><Ellipsis size={16} strokeWidth={2} aria-hidden="true"/><span>更多</span></span><span className="aiwc-nav-actions" aria-hidden="true"/></button>}
       </nav>
-      <HistorySourceTabs search={search} onSearchChange={value => { setSearch(value); setSelected([]); closeMenu(); }} source={source} controlsId={recentPanelId} onSourceChange={next => { setSource(next); setSelected([]); closeMenu(); }}/>
-      {[{ title: '置顶', pinned: true }, { title: '最近', pinned: false }].filter(group => !group.pinned || visibleChats.some(item => item.pinned)).map(group => <HistoryGroup searching={searching} hasChats={Boolean(visibleChats.length)} key={group.pinned ? group.title : `${group.title}-${source}`} title={group.title} records={visibleChats.filter(item => Boolean(item.pinned) === group.pinned).slice(0, group.pinned || searching ? undefined : 8)} source={!group.pinned ? source : undefined} panelId={!group.pinned ? recentPanelId : undefined} onNavigate={onNavigate} activeConversationId={activeConversationId} editing={editing} selectedIds={selectedIds} onSelect={selectChat} onMenu={openMenu} menuId={menu?.id} onNewChat={!group.pinned ? () => { closeMenu(); setEditing(false); setSelected([]); onNewChat(); } : undefined} onBatchEdit={!group.pinned ? toggleEditing : undefined}/>)}
+      <HistorySourceTabs editing={editing} onBatchEdit={toggleEditing} hasChats={selectable.length>0} search={search} onSearchChange={value => { setSearch(value); setSelected([]); closeMenu(); }} source={source} controlsId={recentPanelId} onSourceChange={next => { if(next!==source) {setSource(next); closeMenu();} }}/>
+      {[{ title: '置顶', pinned: true }, { title: '最近', pinned: false }].filter(group => !group.pinned || visibleChats.some(item => item.pinned)).map(group => <HistoryGroup searching={searching} currentSource={source} key={group.title} title={group.title} records={visibleChats.filter(item => Boolean(item.pinned) === group.pinned)} source={!group.pinned ? source : undefined} panelId={!group.pinned ? recentPanelId : undefined} onNavigate={onNavigate} activeConversationId={activeConversationId} editing={editing} selectedIds={selectedIds} onSelect={selectChat} onMenu={openMenu} menuId={menu?.id} onNewChat={!group.pinned ? () => { closeMenu(); setEditing(false); setSelected([]); onNewChat(); } : undefined}/>)}
     </SidebarScrollArea>
     <footer className={`aiwc-footer${editing ? ' is-editing' : ''}`} onKeyDown={editingKeyDown}>
       {editing ? <>

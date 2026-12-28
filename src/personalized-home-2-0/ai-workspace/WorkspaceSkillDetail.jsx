@@ -155,7 +155,7 @@ export default function WorkspaceSkillDetail({ item, backLabel, onBack, onUpdate
       <button className="aiw-button aiwsd-danger" onClick={()=>setDialog('delete')}>删除妙招</button>
       <span className="aiwsd-publish-state">{published ? `已发布 · v${item.publication.version} · ${item.publication.visibility === 'plaza' ? '广场公开' : '链接可见'}` : item.publication ? '已下架' : '未发布'}</span>
     </div>}
-    {!official && !publicView && (installed || isOwner) && <div className="aiwsd-enabled"><button type="button" role="switch" aria-label="启用妙招" aria-checked={enabled} onClick={()=>onUpdate({...item,enabled:!enabled})}><span/></button><span>{enabled ? '已启用' : '已停用'}</span><small>{enabled ? '在需要时使用这个妙招' : '内容已保留，重新启用即可使用'}</small></div>}
+    {!official && !publicView && (installed || isOwner) && <div className="aiwsd-enabled"><button type="button" className="aiws-enable-switch" role="switch" aria-label="启用妙招" aria-checked={enabled} onClick={()=>onUpdate({...item,enabled:!enabled})}><span/></button><span>{enabled ? '已启用' : '已停用'}</span><small>{enabled ? '在需要时使用这个妙招' : '内容已保留，重新启用即可使用'}</small></div>}
     {feedback && <p className="aiwsd-feedback" role="status">{feedback}</p>}
     <div className="aiwsd-layout"><main className="aiwsd-main">
       {display.cover ? <img className="aiwsd-public-cover" src={display.cover} alt={`${display.title}封面`}/> : <Gallery item={display} detail={detail} Icon={Icon} color={color}/>}

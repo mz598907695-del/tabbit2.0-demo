@@ -73,15 +73,19 @@
   flex-direction: column;
   padding-bottom: 76px;
 }
+:scope {
+  --home-composer-max:760px;
+  --home-content-gutter:24px;
+}
 .home-layout .home-content {
-  --page-content-max: 760px;
+  --page-content-max: var(--home-composer-max);
   position: relative;
   z-index: auto;
   flex: 0 0 auto;
   top: auto;
   left: auto;
   transform: none;
-  width: min(var(--page-content-max), calc(100% - 48px));
+  width: min(var(--page-content-max), calc(100% - 2 * var(--home-content-gutter)));
   margin-inline: auto;
   /* Keep the viewport baseline when the surrounding frame gains its top gutter. */
   padding-top: calc(var(--home-content-top) - var(--home-frame-top) - var(--composer-task-height, 0px));
@@ -111,7 +115,7 @@
   .home-layout > .home { --home-frame-top: 0px; height: calc(var(--home-viewport-height) * 1.0); flex: 0 0 auto; }
 }
 @media (max-width: 650px) {
-  .home-layout .home-content { width: calc(100% - 32px); }
+  :scope { --home-content-gutter:16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-layout { transition: none; }

@@ -1,5 +1,5 @@
 @scope (.personalized-home) {
-.tb-composer-wrap { position: relative; z-index: 3; width: min(760px, 100%); min-width: 0; container: composer-controls / inline-size; }
+.tb-composer-wrap { position: relative; z-index: 3; width: min(var(--home-composer-max, 760px), 100%); min-width: 0; container: composer-controls / inline-size; }
 .tb-composer {
   position: relative;
   z-index: 1;

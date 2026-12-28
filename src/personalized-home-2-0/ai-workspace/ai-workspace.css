@@ -23,7 +23,6 @@
 .aiw-icon-button:hover { background:var(--hover); }
 .aiw-icon-button { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; padding:0; border-radius:8px; flex-shrink:0; }
 .aiw-stage-topbar { position:absolute; inset:0 0 auto; height:var(--aiw-topbar-height); z-index:20; display:flex; align-items:center; gap:12px; padding:0 12px; pointer-events:none; }
-.aiw-stage-title { min-width:0; margin:0; font-size:14px; font-weight:500; line-height:20px; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; pointer-events:auto; }
 .aiw-shell.has-content .aiw-stage-topbar { background:var(--aiw-sticky-surface); }
 .aiw-launcher { position:relative; pointer-events:auto; flex:none; }
 .aiw-dialog { border:.5px solid var(--border); border-radius:20px; background:var(--surface); color:var(--text); box-shadow:0 20px 70px rgb(0 0 0 / 16%); padding:24px; width:min(680px,calc(var(--home-viewport-width) - 32px)); max-height:calc(var(--home-viewport-height) - 40px); overflow:auto; }

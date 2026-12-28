@@ -1,0 +1,9 @@
+.chat-history-menu.dropdown-surface { width:320px; padding:8px; gap:6px; max-height:min(380px,100vh); }
+.chat-history-menu h2 { font:500 14px/28px "PingFang SC",sans-serif; margin:0 8px; }
+.chat-history-menu label { display:flex; align-items:center; padding:0 10px; gap:6px; height:32px; flex:none; background:var(--color-fill-a3); border-radius:16px; }
+.chat-history-menu input { flex:1; min-width:0; font-size:13px; color:inherit; background:none; border:0; outline:none; user-select:text; -webkit-user-select:text; }
+.chat-history-list { overflow:auto; scrollbar-width:thin; }
+.chat-history-list button { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding:0 8px; height:34px; font:13px/18px "PingFang SC",sans-serif; color:var(--color-text-3); border-radius:11px; }
+.chat-history-list button:is(:hover,:focus-visible) { background:var(--color-fill-a3); }
+.chat-history-list span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.chat-history-list time,.chat-history-list p { flex:none; color:var(--color-text-5); font-size:12px; text-align:center; }

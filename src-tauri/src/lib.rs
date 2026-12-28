@@ -1,4 +1,22 @@
 mod space_windows;
+
+#[tauri::command]
+fn align_window_buttons(window: tauri::WebviewWindow, center: Option<f64>) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" {
+            fn tabbit_align_window_buttons(view: *mut std::ffi::c_void, center: f64);
+        }
+        let target = center.filter(|y| (15.0..=40.0).contains(y)).unwrap_or(0.0);
+        window
+            .with_webview(move |view| unsafe { tabbit_align_window_buttons(view.inner(), target) })
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (window, center);
+    Ok(())
+}
+
 mod space_dialog;
 use space_dialog::space_dialog;
 pub mod audio_visualizer;
@@ -336,7 +354,7 @@ fn initialize_backplate(window: &tauri::WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![space_windows::open_space_window, space_windows::close_space_windows, space_dialog, menu_popover, context_menu, overview_toolbar, update_glass, set_window_appearance, page_switch_haptic, record_swipe_trace, set_app_icon, audio_visualizer::audio_visualizer_start, audio_visualizer::audio_visualizer_sample, audio_visualizer::audio_visualizer_stop, audio_visualizer::audio_visualizer_output])
+        .invoke_handler(tauri::generate_handler![align_window_buttons, space_windows::open_space_window, space_windows::close_space_windows, space_dialog, menu_popover, context_menu, overview_toolbar, update_glass, set_window_appearance, page_switch_haptic, record_swipe_trace, set_app_icon, audio_visualizer::audio_visualizer_start, audio_visualizer::audio_visualizer_sample, audio_visualizer::audio_visualizer_stop, audio_visualizer::audio_visualizer_output])
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())

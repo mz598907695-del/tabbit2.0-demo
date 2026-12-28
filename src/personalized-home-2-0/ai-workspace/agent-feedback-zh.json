@@ -1,0 +1,64 @@
+{
+  "title": "本次任务完成得怎么样？",
+  "outcomes": {
+    "goal_achieved": {
+      "shortTitle": "达成目标",
+      "title": "达成目标",
+      "description": "符合预期，结果可以直接使用"
+    },
+    "done_not_good": {
+      "shortTitle": "完成但需改进",
+      "title": "完成了，但不够好",
+      "description": "结果能用，但质量未达预期"
+    },
+    "partly_done": {
+      "shortTitle": "部分完成",
+      "title": "只完成了一部分",
+      "description": "执行了任务，但有遗漏或不完整"
+    },
+    "nothing_usable": {
+      "shortTitle": "结果不可用",
+      "title": "结束了，但结果不可用",
+      "description": "任务已结束，但没产出能用的结果"
+    },
+    "not_finished": {
+      "shortTitle": "任务失败",
+      "title": "任务失败",
+      "description": "中途报错、卡住，或被我手动停止"
+    }
+  },
+  "tags": {
+    "exceededExpectations": "超出预期",
+    "accurateResult": "结果准确可靠",
+    "fast": "速度很快",
+    "savedTime": "省了很多时间",
+    "aBitSlow": "有点慢",
+    "other": "其他",
+    "qualityNotGoodEnough": "质量不够好",
+    "tooShallow": "内容太浅或不够详细",
+    "layoutLooksOff": "排版或样式不好看",
+    "wrongTone": "风格或语气不对",
+    "poorVisuals": "图片或视频效果不好",
+    "factualError": "内容有错误或信息过时",
+    "stoppedPartway": "只做了一部分就停了",
+    "missingContent": "数据或内容有缺失",
+    "skippedRequirement": "漏掉了我的部分要求",
+    "wrongFileFormat": "文件格式不对",
+    "noResult": "没拿到结果或文件",
+    "fileUnusable": "文件打不开或是空的",
+    "refusedOrCantDo": "拒绝执行或说做不到",
+    "completelyOffTarget": "做的完全不是我要的",
+    "stoppedWithError": "报错停止",
+    "stuckOrLooping": "卡住或死循环",
+    "stoppedTooSlow": "太慢，我停了",
+    "stoppedWrongWay": "方向不对，我停了",
+    "fileUnreadable": "文件内容无法读取"
+  },
+  "goalHint": "如果任务跑完了，但结果不是你想要的，请选更低的分数。",
+  "goalPlaceholder": "还有什么想说的？",
+  "descriptionPlaceholder": "这次哪里没做好？",
+  "issueTitle": "哪些描述符合你的体验？（可多选）",
+  "allowDataUsage": "允许页问使用本次任务的数据进行改进",
+  "submit": "提交",
+  "thankYou": "感谢你的反馈！"
+}

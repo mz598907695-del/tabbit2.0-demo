@@ -39,7 +39,8 @@ export default function ComposerExpansion({ kind, ownerRef, disabled, side, heig
       frame = 0;
       const bounds = form.getBoundingClientRect();
       const region = owner.closest('.home-scroll, .aiw-conversation, .widget-ai-chat')?.getBoundingClientRect();
-      const top = Math.max(viewport?.offsetTop || 0, region?.top || 0);
+      const header = owner.closest('.aiw-conversation')?.querySelector('.aiw-session-header');
+      const top = Math.max(viewport?.offsetTop || 0, header?.getBoundingClientRect().bottom || region?.top || 0);
       const bottom = Math.min((viewport?.offsetTop || 0) + (viewport?.height || innerHeight), region?.bottom ?? Infinity);
       const taskHeight = reserveTaskSpace ? parseFloat(owner.style.getPropertyValue('--composer-task-height')) || 0 : 0;
       const available = above ? bounds.top - top - taskHeight - 12 : bottom - bounds.bottom - 12;

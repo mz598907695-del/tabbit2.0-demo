@@ -69,10 +69,6 @@
 .aiwsd-publish-state { color:var(--muted); font-size:12px; margin-left:auto; }
 .aiwsd-enabled { display:flex; align-items:center; gap:9px; padding:18px 0 0; font-size:13px; }
 .aiwsd-enabled small { color:var(--muted); font-size:12px; }
-.aiwsd-enabled [role="switch"] { width:32px; height:20px; padding:3px; border-radius:12px; background:var(--border); display:flex; align-items:center; }
-.aiwsd-enabled [role="switch"] span { width:14px; height:14px; background:var(--surface); border-radius:50%; box-shadow:0 1px 3px #0002; transition:transform .15s; }
-.aiwsd-enabled [aria-checked="true"] { background:var(--text); }
-.aiwsd-enabled [aria-checked="true"] span { transform:translateX(12px); }
 .aiwsd-link { display:inline-flex; align-items:center; gap:5px; color:var(--text); text-align:left; border-bottom:1px solid var(--border); }
 .aiwsd-link:hover { border-color:currentColor; }
 .aiwsd-danger { color:#b33838!important; }

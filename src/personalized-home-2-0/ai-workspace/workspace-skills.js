@@ -115,7 +115,7 @@ export function skillSections(items, { scope='discover', kind='all', query='', s
   const available = sortSkillItems(items.flatMap(item => item.type === 'official' ? [] : item.type === 'custom'
     ? (item.publication?.visibility === 'plaza' ? [getPublishedSkill(item)].filter(Boolean) : []) : [item]).filter(matches), sort);
   return [
-    { id:'all', label:sort === 'hot' ? '最热' : '最新', items:available.slice(0,8) },
+    { id:'all', label:sort === 'hot' ? '最热' : '最新', items:available },
     ...SKILL_CATEGORIES.map(([id,label]) => ({ id,label,items:available.filter(item => item.category === id) })),
   ].filter(section => section.items.length);
 }

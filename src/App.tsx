@@ -18,9 +18,11 @@ import { randomSpaceIcons, spaceIconByName } from './spaceIcons';
 import { spaceColors } from './spaceColors';
 import { readSpaceAppearance, saveColorAppearance } from './personalized-home-2-0/themes/space-appearance-values';
 import WallpaperMedia from './personalized-home-2-0/themes/WallpaperMedia';
-import { WINDOW_WALLPAPER_EVENT, getWallpaperLayers, type WindowWallpaperState } from './windowWallpaper';
+import { WindowWallpaperContext, getWallpaperLayers, type WindowWallpaperState } from './windowWallpaper';
 import { SpaceContext, defaultSpaceAppearances } from './browser/SpaceContext';
 import { OrganizeTabsMark, VerticalToggleIcon } from './browser/BrowserIcons';
+import {RightPanelContext, type RightPanel} from './browser/RightPanelContext';
+import ChatSidebar from './browser/ChatSidebar';
 import WindowToolbar, { BookmarksRow } from './browser/BrowserToolbar';
 import { BrowserSpaceMenu } from './browser/BrowserMenus';
 import HorizontalTabs from './browser/HorizontalTabs';
@@ -46,16 +48,17 @@ const InternalBookmarksPage = memo(function InternalBookmarksPage() {
   return <section className="personalized-home bookmark-internal-page" data-theme={theme}><WorkspaceBookmarksPage embedded/></section>;
 });
 
-function BrowserContent({ children, isNewTab }: { children:React.ReactNode; isNewTab:boolean }) {
-  return <div className={`browser-content-row${isNewTab ? ' is-new-tab' : ''}`}>
-    <div className={`content-area ${isNewTab ? "is-new-tab" : ""}`}>
-      <div className={`content-container ${isNewTab ? "is-new-tab" : ""}`}>
+function BrowserContent({ children, isNewTab, chat }: { chat:React.ReactNode; children:React.ReactNode; isNewTab:boolean }) {
+  return <div className={`browser-content-row${isNewTab ? ' is-new-tab' : ''}`} data-tauri-drag-region>
+    <div className={`content-area ${isNewTab ? "is-new-tab" : ""}`} data-tauri-drag-region>
+      <div className={`content-container ${isNewTab ? "is-new-tab" : ""}`} data-tauri-drag-region>
         <div className="content-viewport">
           <div className="persistent-new-tab" hidden={!isNewTab} inert={!isNewTab}><NewTabPage hostActive={isNewTab}/></div>
           <div className="persistent-browser-page" hidden={isNewTab} inert={isNewTab}>{children}</div>
         </div>
       </div>
     </div>
+    {chat}
   </div>;
 }
 
@@ -82,14 +85,6 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
     void focusSpace(id, selectedSpace);
   }, [plan, selectedSpace]);
   const [windowWallpaper, setWindowWallpaper] = useState<WindowWallpaperState>({ wallpaper:null, transition:null });
-  useLayoutEffect(() => {
-    const syncWallpaper = (event: Event) => {
-      const detail = (event as CustomEvent<WindowWallpaperState>).detail;
-      if (detail) setWindowWallpaper(detail);
-    };
-    window.addEventListener(WINDOW_WALLPAPER_EVENT, syncWallpaper);
-    return () => window.removeEventListener(WINDOW_WALLPAPER_EVENT, syncWallpaper);
-  }, []);
   const [spaceAppearances, setSpaceAppearances] = usePlanState<SpaceAppearance[]>(plan, () => initialSpace?.spaces ?? defaultSpaceAppearances.map(space => ({...space})));
   const [createSpaceOpen, setCreateSpaceOpen] = useState(false);
   const cancelCreate = useCallback(() => setCreateSpaceOpen(false), []);
@@ -181,6 +176,12 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
   const [verticalCollapsed, setVerticalCollapsed] = useState(false);
   const [activeTabs, setActiveTabs] = usePlanState<Record<number, string>>(plan, () => initialSpace?.activeTabs ?? {});
   const activeTab = activeTabs[selectedSpace] ?? initialSpaceTab(selectedSpace);
+  const rightPanel = useState<RightPanel>(null);
+  const chatOpen = rightPanel[0] === 'chat';
+  const toggleChat = () => {
+    beginBrowserLayoutChange(260);
+    rightPanel[1](panel => panel === 'chat' ? null : 'chat');
+  };
   const isNewTab = isNewTabId(activeTab);
   const setActiveTab = (id: string) => setActiveTabs((current) => ({ ...current, [selectedSpace]: id }));
   const setVerticalActiveTab = useCallback((spaceId:number, id:string) => setActiveTabs((current) => ({ ...current, [spaceId]:id })), []);
@@ -320,7 +321,7 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
   // Both layouts keep the same persistent page hosts; only the browser chrome differs.
   const seedGroup = SPACE_TABS[selectedSpace].groups[activeTab];
   const savedGroup = mode === 'vertical' ? spaceTabLayouts.get(selectedSpace)?.groups[activeTab] : undefined;
-  const content = <BrowserContent isNewTab={isNewTab}>
+  const content = <RightPanelContext.Provider value={rightPanel}><WindowWallpaperContext.Provider value={setWindowWallpaper}><BrowserContent isNewTab={isNewTab} chat={<ChatSidebar open={chatOpen} onClose={toggleChat}/>}>
     {isTabGroup(activeTab) ? (
       <section className="group-page">
         <h1><span className="collapsed-group-dot" style={{ background:savedGroup?.color ?? seedGroup?.color }}/>{savedGroup?.label ?? seedGroup?.label}</h1>
@@ -328,9 +329,9 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
     ) : activeTab === BOOKMARKS_TAB_ID ? <InternalBookmarksPage/> : isAgentTab(activeTab) ? (
       <AgentPage index={agentTabPage(activeTab, spaceAppearances[selectedSpace].agentPage)}/>
     ) : <section className="website-demo-page"/>}
-  </BrowserContent>;
+  </BrowserContent></WindowWallpaperContext.Provider></RightPanelContext.Provider>;
 
-  const verticalControls = <div className="vertical-topbar-controls">
+  const verticalControls = <div className="vertical-topbar-controls" data-tauri-drag-region>
     <button className="vertical-mode-toggle" aria-label={verticalCollapsed ? '展开垂直标签栏' : '收起垂直标签栏'} aria-expanded={!verticalCollapsed} onClick={() => { beginBrowserLayoutChange(); setVerticalCollapsed(value => !value); }}>
       <VerticalToggleIcon/>
     </button>
@@ -347,7 +348,7 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
 
   return (
     <SpaceContext.Provider value={spaceContext}>
-      <main className={`glass-surface mode-${mode} ${isNewTab ? 'has-new-tab' : ''} ${verticalCollapsed ? 'vertical-collapsed' : ''}`} onClick={() => setMenuOpen(false)}>
+      <main className={`glass-surface mode-${mode} ${isNewTab ? 'has-new-tab' : ''} ${verticalCollapsed ? 'vertical-collapsed' : ''}`} data-tauri-drag-region onClick={() => setMenuOpen(false)}>
         <div className="container-fill" aria-hidden="true">
           <div className="window-theme-fill"/>
           {getWallpaperLayers(windowWallpaper.wallpaper, windowWallpaper.transition).filter(layer => layer.scene.url).map(({ scene, incoming, outgoing }) => (
@@ -358,38 +359,42 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
             </div>
           ))}
         </div>
-        <div className="browser-window">
+        <div className="browser-window" data-tauri-drag-region>
           {mode === 'horizontal' ? (
             <>
               <HorizontalTabs key={plan} taskCount={spaceAppearances[selectedSpace].taskCount} menuOpen={menuOpen} spaceId={selectedSpace} onSpace={showSpaceMenu} selectedTab={activeTab} setSelectedTab={setActiveTab}/>
-              <div className="horizontal-browser">
-                <WindowToolbar isNewTab={isNewTab} tabId={activeTab}/>
+              <div className="horizontal-browser" data-tauri-drag-region>
+                <WindowToolbar chatOpen={chatOpen} onChat={toggleChat} isNewTab={isNewTab} tabId={activeTab}/>
                 {content}
               </div>
             </>
           ) : (
             <>
-              <div className="vertical-topbar" data-tauri-drag-region>
-                <WindowToolbar isNewTab={isNewTab} tabId={activeTab} showBookmarks={false} leading={verticalControls}/>
-              </div>
               <VerticalSpaceSwipe key={plan}
                 onOverview={openOverview}
                 renderPreview={id => <VerticalTabPreview spaceId={id} activeTab={activeTabs[id] ?? initialSpaceTab(id)}/>}
                 spaces={spaceAppearances} spaceId={selectedSpace} spaceIds={visibleSpaceIds} onSelect={visitSpace} collapsed={verticalCollapsed}
               >
-                <div className="vertical-sidebar-stack">
+                <div className="vertical-sidebar-stack" data-tauri-drag-region>
                   {mountedSpaceIds.map(id => (
-                    <div key={id} className="vertical-space-sidebar-layer" hidden={id !== selectedSpace} inert={id !== selectedSpace}>
+                    <div key={id} className="vertical-space-sidebar-layer" data-tauri-drag-region hidden={id !== selectedSpace} inert={id !== selectedSpace}>
                       <VerticalSidebar key={spaceAppearances[id].taskCount} spaceId={id} activeTab={activeTabs[id] ?? initialSpaceTab(id)} onTab={setVerticalActiveTab} collapsed={id === selectedSpace && verticalCollapsed} active={id === selectedSpace}/>
                     </div>
                   ))}
                 </div>
               </VerticalSpaceSwipe>
               <VerticalSidebarResizeHandle collapsed={verticalCollapsed}/>
-              <div className="vertical-browser-container">
-                <div className="vertical-browser">
-                  <BookmarksRow/>
-                  {content}
+              <div className="vertical-workarea" data-tauri-drag-region>
+                <div className="vertical-pane" data-tauri-drag-region>
+                  <div className="vertical-topbar" data-tauri-drag-region>
+                    <WindowToolbar chatOpen={chatOpen} onChat={toggleChat} isNewTab={isNewTab} tabId={activeTab} showBookmarks={false} leading={verticalControls}/>
+                  </div>
+                  <div className="vertical-browser-container" data-tauri-drag-region>
+                    <div className="vertical-browser" data-tauri-drag-region>
+                      <BookmarksRow/>
+                      {content}
+                    </div>
+                  </div>
                 </div>
               </div>
             </>

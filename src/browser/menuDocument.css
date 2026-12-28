@@ -6,14 +6,14 @@
 * { box-sizing:border-box; -webkit-user-select:none; }
 body { margin:0; font-family:"PingFang SC",sans-serif; -webkit-font-smoothing:antialiased; }
 button { font:inherit; border:0; padding:0; background:none; color:inherit; }
-body .browser-more-menu-position, body .profile-menu.dropdown-surface,
+body .chat-history-menu.dropdown-surface, body .tool-panel.dropdown-surface, body .browser-more-menu-position, body .profile-menu.dropdown-surface,
 body .browser-ideas-menu.dropdown-surface, body .space-menu.dropdown-panel, body .tab-list-panel.dropdown-panel, body :is(.action-menu,.aiwp-sort-menu,.aiws-filter-popover).dropdown-panel {
   position:fixed;
   inset:0 auto auto 0 !important;
   width:100% !important;
   max-height:100vh !important;
 }
-html[data-mode] body :is(.aiw-notifications-popover,.action-menu,.aiwp-sort-menu,.aiws-filter-popover,.tab-list-panel,.browser-more-menu,.space-menu,.profile-menu,.browser-ideas-menu) {
+html[data-mode] body :is(.chat-history-menu,.tool-panel,.aiw-notifications-popover,.action-menu,.aiwp-sort-menu,.aiws-filter-popover,.tab-list-panel,.browser-more-menu,.space-menu,.profile-menu,.browser-ideas-menu) {
   --row-radius:calc(var(--popover-radius) - var(--row-inset,var(--dropdown-padding)));
   outline:none;
   border-radius:0;
@@ -59,8 +59,9 @@ body .browser-ideas-menu .browser-idea-row {
 body .browser-ideas-footer button { border-radius:calc(var(--row-radius) - 4px); }
 body .browser-idea-row .browser-idea-more { border-radius:calc(var(--row-radius) - 6px); }
 
+.tab-list-panel .bookmark-tab-icon { color:var(--workspace-favicon, var(--nine-color-text-title)); }
 .tab-list-panel .new-tab-page-icon {
-  background:var(--tab-theme-color, #a3a3a3);
+  background:var(--workspace-favicon, var(--nine-color-text-title));
   -webkit-mask:url('../assets/new-tab-favicon.svg') center / contain no-repeat;
 }
 

@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, Copy, Paperclip } from '../icons';
 import { Composer } from '../Composer';
-import { initialConversationMessages, makeConversationExchange, readConversationMessages, writeConversationMessages } from './workspace-conversation-data';
+import { makeConversationExchange, readConversationMessages, writeConversationMessages } from './workspace-conversation-data';
 import './workspace-conversation.css';
+import { MessageActions, SessionHeader, UserText } from './ConversationControls';
+import { ConfirmDialog } from '../StandardDialog';
+import SkillEditor from './SkillEditor';
+import { saveSkillDraft } from './skill-management';
+import AgentFeedbackCard from './AgentFeedbackCard';
 
 function browserStorage() {
   try { return window.localStorage; } catch { return undefined; }
@@ -61,18 +66,38 @@ function AssistantDemo({ type }) {
   return null;
 }
 
-function ConversationSession({ conversation, active, blocked, onOverlayChange }) {
+function AnswerText({ text }) {
+  return text.split(/\n{2,}/).map((part, index) => {
+    const lines = part.split('\n');
+    const ordered = lines.every(line => /^\d+\. /.test(line));
+    if (!ordered && !lines.every(line => line.startsWith('• '))) return <p key={index}>{part}</p>;
+    const List = ordered ? 'ol' : 'ul';
+    return <List key={index}>{lines.map((line, i) => <li key={i}>{line.replace(/^(?:\d+\.|•) /, '')}</li>)}</List>;
+  });
+}
+
+function ConversationSession({ conversation, active, blocked, onOverlayChange, onNew, onRename, onCreate }) {
+  const [editing, setEditing] = useState(null);
+  const [selection, setSelection] = useState(null);
+  const [skill, setSkill] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const local = conversation.type === 'local';
+  useEffect(() => {
+    if (!active) { setEditing(null); setSkill(null); setSelection(null); setConfirming(false); }
+  }, [active]);
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = setTimeout(() => setNotice(''), 1800);
+    return () => clearTimeout(timeout);
+  }, [notice]);
+
   const composerRef = useRef(null);
   const scrollRef = useRef(null);
   const [messages, setMessages] = useState(() => readConversationMessages(conversation, browserStorage()));
   const sequence = useRef(0);
   const reportOverlay = useCallback(open => { if (active && !blocked) onOverlayChange?.(open); }, [active, blocked, onOverlayChange]);
 
-  useEffect(() => {
-    if (conversation.id === 'chat-4' && !messages.some(message => message.demo === 'tool-comparison')) {
-      setMessages(initialConversationMessages(conversation));
-    }
-  }, [conversation, messages]);
   useEffect(() => { writeConversationMessages(conversation.id, messages, browserStorage()); }, [conversation.id, messages]);
   useLayoutEffect(() => {
     if (!active || blocked) composerRef.current?.closeOverlays();
@@ -85,25 +110,97 @@ function ConversationSession({ conversation, active, blocked, onOverlayChange })
     const exchangeId = `${conversation.id}-${Date.now()}-${++sequence.current}`;
     setMessages(previous => [...previous, ...makeConversationExchange(payload, exchangeId)]);
     composerRef.current?.startNew();
-    setVoiceNotice(false);
+  }
+
+  function act(message, index, action, model) {
+    if (action === 'edit') return setEditing(message.id);
+    if (action === 'skill') return setSkill({title:message.text.slice(0,32), prompt:message.text, skillType:'prompt'});
+    if (action === 'retry') {
+      const updated = {...message, id:crypto.randomUUID(), model:model === '重新生成' ? message.model : model};
+      setMessages(items => items.map(item => item === message ? updated : item));
+      setNotice('已重新生成示例回答');
+      return;
+    }
+    if (action === '分支') {
+      const id = crypto.randomUUID();
+      writeConversationMessages(id, messages.slice(0,index+1).map(item => ({...item,id:crypto.randomUUID()})), browserStorage());
+      onCreate('chats',{...conversation,id,title:conversation.title+' · 分支',pinned:false,date:'刚刚'});
+      return;
+    }
+    setSelection({action, ids:[message.id]});
+  }
+
+  function finishSelection() {
+    const {action, ids} = selection;
+    if (action === '删除') {
+      if (!confirming) return setConfirming(true);
+      setMessages(items => items.filter(item => !ids.includes(item.id)));
+      setConfirming(false);
+    } else if (action === '分享') {
+      onCreate('shares',{id:crypto.randomUUID(),title:conversation.title,type:'chat',date:'刚刚',views:0,
+        enabled:false,description:messages.filter(item=>ids.includes(item.id)).map(item=>item.text).join('\n')});
+      setNotice('已保存至分享管理，仅自己可见');
+    } else {
+      setMessages(items => items.map(item => ids.includes(item.id) ? {...item, starred:true} : item));
+      setNotice('已在本次会话中收藏');
+    }
+    setSelection(null);
   }
 
   return <section className="aiw-conversation" hidden={!active} inert={!active || undefined} aria-label={conversation.title}>
+    <SessionHeader chat={conversation} onRename={onRename} onNew={onNew}
+      onShare={() => setSelection({action:'分享',ids:messages.map(item=>item.id)})}
+      onExit={selection ? () => setSelection(null) : null}/>
     <div ref={scrollRef} className="aiw-conversation-scroll" tabIndex={0} aria-label="对话记录">
       <div className="aiw-conversation-messages" role="log" aria-live={active ? 'polite' : 'off'} aria-relevant="additions">
-        {messages.map(message => <article key={message.id} className={`aiw-conversation-message is-${message.role}`}>
-          {message.role === 'assistant' && <div className="aiw-conversation-author"><img src="/personalized-home-2-0/asset/icons/tabbit-solid.svg" alt=""/><span>Tabbit</span><small>示例</small></div>}
+        {messages.map((message, index) => editing === message.id && !selection ?
+          <div className="aiw-conversation-edit" key={message.id} onKeyDown={event => {
+            if (event.key === 'Escape' && !event.defaultPrevented) setEditing(null);
+          }}>
+            <Composer conversation initialQuery={message.text} onSubmit={payload => {
+              setMessages(items => items.map(item => item === message ? {...item,text:payload.query} : item));
+              setEditing(null);
+            }}/>
+            <button type="button" onClick={() => setEditing(null)}>取消编辑</button>
+          </div> :
+          <article key={message.id} data-local={local} data-selecting={!!selection}
+            className={`aiw-conversation-message is-${message.role}`}>
+          {selection && <input type="checkbox" aria-label={'选择第 '+(index+1)+' 条消息'}
+            checked={selection.ids.includes(message.id)} onChange={event => {
+              const ids = event.target.checked ? [...selection.ids,message.id] : selection.ids.filter(id=>id!==message.id);
+              setSelection({...selection,ids});
+            }}/>}
           <div className="aiw-conversation-message-body">
             {!!message.attachments.length && <div className="aiw-conversation-attachments">{message.attachments.map((file, index) => <span key={`${file.name}-${index}`}><Paperclip size={14}/>{file.name}</span>)}</div>}
             {message.reference && <blockquote>{message.reference}</blockquote>}
-            {message.text && (message.role === 'assistant' && message.demo ? <AssistantDemo type={message.demo}/> : <p>{message.text}</p>)}
+            {message.text && (message.role === 'user' ? <UserText text={message.text}/>
+              : message.demo ? <AssistantDemo type={message.demo}/> : <AnswerText text={message.text}/>)}
           </div>
+          {!selection && <MessageActions message={message} first={index===0} local={local && conversation.date}
+            onAction={(action, model) => act(message,index,action,model)}/>}
+          {!selection && message.role==='assistant' && message===messages.at(-1) &&
+            <AgentFeedbackCard messageId={message.id}/>}
         </article>)}
       </div>
     </div>
-    <div className="aiw-conversation-footer">
-      <Composer ref={composerRef} onSubmit={sendMessage} onOverlayChange={reportOverlay}/>
+    {notice && <div role="status" className="aiw-message-notice">{notice}</div>}
+    {confirming && <ConfirmDialog title="删除消息" description="确认删除选中的消息？" danger confirmLabel="删除"
+      onClose={()=>setConfirming(false)} onConfirm={finishSelection}/>}
+    {skill && <SkillEditor item={skill} onClose={() => setSkill(null)} onSave={form => {
+      onCreate('skills',saveSkillDraft(form,null,crypto.randomUUID()));
+      setSkill(null);
+      setNotice('已保存为妙招');
+    }}/>}
+    {selection && <div className="aiw-message-selection">
+      <button onClick={() => setSelection({...selection,ids:selection.ids.length === messages.length ? [] : messages.map(item=>item.id)})}>{selection.ids.length === messages.length ? '取消全选' : '全选'}</button>
+      <span>已选 {selection.ids.length} 条</span>
+      <button onClick={() => setSelection(null)}>取消</button>
+      <button disabled={!selection.ids.length} onClick={finishSelection}>{selection.action}</button>
+    </div>}
+    <div className="aiw-conversation-footer" hidden={!!selection}>
+      <Composer conversation ref={composerRef} onSubmit={sendMessage} onOverlayChange={reportOverlay}/>
     </div>
+    <div className="aiw-conversation-disclaimer">内容由 AI 生成仅供参考</div>
   </section>;
 }
 
@@ -111,7 +208,7 @@ function ConversationSession({ conversation, active, blocked, onOverlayChange })
 // keeps its own Composer mounted, including drafts, files, models and task state.
 // Hidden sessions close their portals and are inert; the homepage Composer is
 // independent and is never moved, reset or remounted by this component.
-export default function WorkspaceConversation({ conversations, conversationId, active = true, blocked = false, onOverlayChange }) {
+export default function WorkspaceConversation({ conversations, conversationId, active = true, blocked = false, onOverlayChange, ...actions }) {
   const [visitedIds, setVisitedIds] = useState(() => conversationId ? [conversationId] : []);
   useEffect(() => {
     if (conversationId) setVisitedIds(previous => previous.includes(conversationId) ? previous : [...previous, conversationId]);
@@ -120,7 +217,7 @@ export default function WorkspaceConversation({ conversations, conversationId, a
   return <div className="aiw-page-host aiw-conversation-host" hidden={!active} inert={!active || blocked || undefined}>
     {renderedIds.map(id => {
       const conversation = conversations.find(item => item.id === id);
-      return conversation ? <ConversationSession key={id} conversation={conversation} active={active && id === conversationId} blocked={blocked} onOverlayChange={onOverlayChange}/> : null;
+      return conversation ? <ConversationSession {...actions} key={id} conversation={conversation} active={active && id === conversationId} blocked={blocked} onOverlayChange={onOverlayChange}/> : null;
     })}
   </div>;
 }

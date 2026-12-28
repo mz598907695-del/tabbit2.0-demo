@@ -42,7 +42,7 @@ svg { width: 17px; height: 17px; stroke-width: 1.9; }
 html:not([data-window-fill-mode="wallpaper"]) .container-fill::after { display:none; }
 html[data-window-fill-mode="wallpaper"] .window-theme-fill { background:var(--window-theme-fill); }
 .container-wallpaper-background { position:absolute; inset:0; }
-.window-wallpaper-canvas { position:absolute; left:var(--wallpaper-canvas-left,0px); top:var(--wallpaper-canvas-top,0px); width:var(--wallpaper-canvas-width,100%); height:var(--wallpaper-canvas-height,100%); }
+.window-wallpaper-canvas { opacity:var(--wallpaper-opacity, 1); position:absolute; left:var(--wallpaper-canvas-left,0px); top:var(--wallpaper-canvas-top,0px); width:var(--wallpaper-canvas-width,100%); height:var(--wallpaper-canvas-height,100%); }
 .container-wallpaper-background::after { content:""; position:absolute; inset:0; -webkit-backdrop-filter:blur(30px); backdrop-filter:blur(30px); }
 .container-wallpaper-background.is-incoming { opacity:var(--space-wallpaper-progress,0); }
 .container-wallpaper-background.is-outgoing { opacity:calc(1 - var(--space-wallpaper-progress,0)); }
@@ -195,10 +195,10 @@ html[data-mode="dark"] img[data-site="trickle"] { content:url('/site-icons/trick
 html[data-mode="dark"] img[data-site="nio"] { content:url('/site-icons/nio-dark.png?v=de3944865dc2'); }
 html[data-mode="dark"] img[data-site="dji"] { content:url('/site-icons/dji-dark.png?v=414b06bf01be'); }
 html[data-mode="dark"] img[data-site="pinterest"] { content:url('/site-icons/pinterest-dark.png?v=c7b46dff682a'); }
-.new-tab-page-icon { display:block; background:var(--tab-theme-color, #a3a3a3); -webkit-mask:url('./assets/new-tab-favicon.svg') center / contain no-repeat; mask:url('./assets/new-tab-favicon.svg') center / contain no-repeat; }
-html[data-default-tab-icon="true"] .new-tab-page-icon { background:#000; }
-html[data-default-tab-icon="true"][data-mode="dark"] .new-tab-page-icon { background:#fff; }
-.bookmark-tab-icon { color:var(--nine-color-text-title); }
+html { --workspace-favicon:var(--favicon-light, #000); }
+html[data-mode="dark"] { --workspace-favicon:var(--favicon-dark, #fff); }
+.new-tab-page-icon { display:block; background:var(--workspace-favicon); -webkit-mask:url('./assets/new-tab-favicon.svg') center / contain no-repeat; mask:url('./assets/new-tab-favicon.svg') center / contain no-repeat; }
+.bookmark-tab-icon { color:var(--workspace-favicon); }
 .tab-title { overflow: hidden; text-overflow: ellipsis; font-size: var(--font-size-12); }
 .horizontal-tab.active .tab-title, .brand-group-heading.active .tab-title { font-weight: 500; color: var(--color-text-1); }
 .group-page { min-height: 0; padding: 32px; }
@@ -207,15 +207,16 @@ html[data-default-tab-icon="true"][data-mode="dark"] .new-tab-page-icon { backgr
 /* Keep content in the flexible last row when the bookmarks row collapses. */
 .browser-content-row { grid-row:-2 / -1; }
 .browser-content-row > .content-area { flex:1; }
-.browser-content-row > .personalized-home.browser-theme-panel-host { --theme-sidebar-width:320px; position:relative; flex:0 0 0px; width:0; min-width:0; min-height:0; height:100%; padding:0; overflow:hidden; opacity:0; transform:translateX(12px); pointer-events:none; transition:flex-basis 260ms cubic-bezier(.2,0,0,1),width 260ms cubic-bezier(.2,0,0,1),opacity 180ms ease,transform 260ms cubic-bezier(.2,0,0,1); }
-.browser-content-row > .personalized-home.browser-theme-panel-host[data-open="true"] { flex-basis:var(--theme-sidebar-width,320px); width:var(--theme-sidebar-width,320px); opacity:1; transform:translateX(0); pointer-events:auto; }
-.browser-content-row > .personalized-home.browser-theme-panel-host.is-theme-sidebar-resizing { transition:none; user-select:none; -webkit-user-select:none; }
-@media(prefers-reduced-motion:reduce) { .browser-content-row > .personalized-home.browser-theme-panel-host { transition:none; } }
+:is(.browser-content-row,.vertical-workarea) > .personalized-home.browser-theme-panel-host { --theme-sidebar-width:320px; position:relative; flex:0 0 0px; width:0; min-width:0; min-height:0; height:100%; padding:0; overflow:hidden; opacity:0; transform:translateX(12px); pointer-events:none; transition:flex-basis 260ms cubic-bezier(.2,0,0,1),width 260ms cubic-bezier(.2,0,0,1),opacity 180ms ease,transform 260ms cubic-bezier(.2,0,0,1); }
+:is(.browser-content-row,.vertical-workarea) > .personalized-home.browser-theme-panel-host[data-open="true"] { flex-basis:var(--theme-sidebar-width,320px); width:var(--theme-sidebar-width,320px); opacity:1; transform:translateX(0); pointer-events:auto; }
+:is(.browser-content-row,.vertical-workarea) > .personalized-home.browser-theme-panel-host.is-theme-sidebar-resizing { transition:none; user-select:none; -webkit-user-select:none; }
+@media(prefers-reduced-motion:reduce) { :is(.browser-content-row,.vertical-workarea) > .personalized-home.browser-theme-panel-host { transition:none; } }
 .browser-content-row:not(.is-new-tab) > .browser-theme-panel-host { display:none; }
 .content-area { display: flex; min-width: 0; min-height: 0; padding: 0 6px 6px; }
+.horizontal-browser .content-area { padding:0 4px 4px; }
 .content-area.is-new-tab:has(+ .browser-theme-panel-host[data-open="true"]) { padding-right:0; }
 .mode-vertical:not(.vertical-collapsed) .content-area { padding-left:0; }
-.content-container { position:relative; isolation:isolate; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; border-radius: 8px 8px 14px 14px; background: rgb(255 255 255 / 60%); box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.08); overflow: visible; }
+.content-container { position:relative; isolation:isolate; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; border-radius: 8px 8px 14px 14px; background: rgb(255 255 255 / 60%); box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.12); overflow: visible; }
 .content-viewport { position:relative; isolation:isolate; display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; overflow:hidden; border-radius:inherit; }
 /* The window wallpaper already owns the full-frame blur. A second backdrop
    sample here repaints most of the same video frame without changing the
@@ -385,7 +386,7 @@ html[data-default-tab-icon="true"][data-mode="dark"] .new-tab-page-icon { backgr
 .mode-vertical.vertical-collapsed .vertical-topbar .address-row { padding-left:110px; }
 .mode-vertical .space-menu { left:148px; top:44px; }
 
-[data-mode="dark"] .content-container:not(.overview-image[data-mode="light"] *) { background:rgb(20 20 20 / 60%); box-shadow:0 1px 3px rgba(0,0,0,.3); }
+[data-mode="dark"] .content-container:not(.overview-image[data-mode="light"] *) { background:rgb(20 20 20 / 60%); box-shadow:0 1px 3px rgba(0,0,0,.36); }
 
 .vertical-mode-toggle .vertical-toggle-icon { width:16px; height:16px; color:var(--nine-color-text-title); }
 .vertical-toggle-bar { width:14.01px; transform-box:fill-box; transform-origin:left center; transform:scaleX(.571); transition:transform 220ms cubic-bezier(.2,0,0,1); }
@@ -491,3 +492,101 @@ html[data-default-tab-icon="true"][data-mode="dark"] .new-tab-page-icon { backgr
 .vertical-topbar-controls .space-container { max-width:160px; }
 .vertical-topbar-controls .space-content > span { overflow:hidden; text-overflow:ellipsis; }
 .vertical-space-entry:hover { background:var(--nine-color-fill-layer-muted); }
+
+
+/* The regular toolbar spans both columns. In split mode it shares the page surface. */
+.vertical-workarea, .vertical-pane { display:contents; }
+:root[data-side-by-side="true"] .mode-vertical {
+  /* Both macOS backplates use an 18px corner. Each inset shares its centre. */
+  --pane-gap:4px;
+  --toolbar-inset:6px;
+  --pane-radius:calc(18px - var(--pane-gap));
+  & .browser-window { grid-template-rows:calc(30px + var(--pane-gap) + 2 * var(--toolbar-inset)) minmax(0,1fr); }
+  & :is(.sidebar-search-area, .group-list) { padding-inline:var(--pane-gap); }
+  & .vertical-tabs-region > .sidebar-new-tab { margin-inline:var(--pane-gap); }
+  & .vertical-tabs-region[data-overflow="true"] > .sidebar-new-tab::before {
+    inset-inline:calc(-1 * var(--pane-gap));
+  }
+  & .vertical-workarea {
+    grid-column:2;
+    grid-row:1 / -1;
+    display:flex;
+    min-width:0;
+    min-height:0;
+  }
+  &:not(.has-new-tab) .vertical-workarea > .browser-theme-panel-host { display:none; }
+  & .vertical-pane {
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    min-height:0;
+    margin:var(--pane-gap) var(--pane-gap) var(--pane-gap) 0;
+    border-radius:var(--pane-radius);
+    outline:var(--border-thin) solid var(--nine-color-border-alpha-subtle);
+    outline-offset:calc(-1 * var(--border-thin));
+    background:rgb(255 255 255 / 60%);
+    box-shadow:0 1px 4px rgba(0,0,0,.12);
+  }
+  /* The third column supplies both insets at the shared edge. */
+  & .vertical-workarea > .browser-theme-panel-host {
+    & :is(.overlay-panel-heading, .overlay-settings-group, .overlay-theme-page) {
+      padding-inline:calc(2 * var(--pane-gap));
+    }
+    & .overlay-panel-heading {
+      flex-basis:calc(30px + 2 * (var(--pane-gap) + var(--toolbar-inset)));
+      min-height:0;
+    }
+    & .theme-sidebar-resizer { width:calc(2 * var(--pane-gap)); }
+  }
+  &.has-new-tab .vertical-pane:has(~ .browser-theme-panel-host[data-open="true"]) { margin-right:0; }
+  & .vertical-browser-container { flex:1; height:auto; }
+  & .vertical-topbar .address-row { padding:var(--toolbar-inset); }
+  & .vertical-topbar::after {
+    content:"";
+    display:block;
+    height:1px;
+    margin-top:-1px;
+    background:var(--nine-color-border-alpha-subtle);
+    opacity:.55;
+    transform:scaleY(.5);
+    transform-origin:bottom;
+    pointer-events:none;
+  }
+  & .vertical-topbar .nav-actions button { padding:0; }
+  & .vertical-topbar-controls {
+    position:absolute;
+    top:calc(var(--pane-gap) + var(--toolbar-inset));
+    left:110px;
+    max-width:calc(var(--vertical-sidebar-width, 256px) - 118px);
+  }
+  & .vertical-topbar-controls .space-container { min-width:0; flex-shrink:1; }
+  & .vertical-browser .bookmarks-row { padding:var(--toolbar-inset); }
+  & .vertical-browser .content-area { padding:0; }
+  & .vertical-browser .content-container { border-radius:0; background:transparent; box-shadow:none; }
+  & .vertical-browser .content-viewport { border-radius:0 0 var(--pane-radius) var(--pane-radius); }
+  &.vertical-collapsed .vertical-pane { margin-left:var(--pane-gap); }
+  &.vertical-collapsed .vertical-topbar-controls > button { border-radius:999px; }
+  &.vertical-collapsed .vertical-topbar .address-row {
+    padding-left:calc(182px - var(--pane-gap));
+    &:has(.space-container) { padding-left:calc(152px - var(--pane-gap) + min(160px, var(--vertical-sidebar-width, 256px) - 152px)); }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    & .vertical-topbar .address-row { transition:padding-left 320ms cubic-bezier(.2,0,0,1); }
+  }
+  & .address-field { container:split-address / inline-size; }
+  @container split-address (width < 155px) {
+    & .address-field:not(:hover):not(:focus-within) .address-field-actions { display:none; }
+  }
+  @media (max-width:1000px) {
+    & :is(.nav-actions,.toolbar-primary,.toolbar-actions) { gap:1px; }
+    & .chat-button { padding-inline:7px; }
+    & .chat-button span:last-child { display:none; }
+    & .address-field:focus-within:not(:hover) .address-field-actions { display:none; }
+  }
+}
+:root[data-side-by-side="true"][data-mode="dark"] .mode-vertical .vertical-pane:not(.overview-image[data-mode="light"] *),
+:root[data-side-by-side="true"] .mode-vertical .overview-image[data-mode="dark"] .vertical-pane {
+  background:rgb(20 20 20 / 60%);
+  box-shadow:0 1px 3px rgba(0,0,0,.36);
+}

@@ -23,10 +23,28 @@ import './composer-scroll.css';
 import './composer-surface.css';
 import './composer-mode-controls.css';
 import './composer-colors.css';
+import './home-composer.css';
 
 const INLINE_PANEL_LABELS = { add: '添加参考内容' };
 
-export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOverlayChange, externalOverlayOpen = false, initialSkill = null, initialQuery = '', initialDraft = null, simple = false }, ref) {
+const homeHints = ['问答搜索，快速浏览或跳转网页', '与选中的模型对话', '输入@引用网页或上传文件', '输入 / 唤起妙招', '访问网址'];
+
+function HomeInputHint() {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const timer = window.setInterval(() => {
+      if (!document.hidden && !motion.matches) setTick(value => value + 1);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <span className="home-input-hint" aria-hidden="true">
+    {tick > 0 && <span key={tick - 1} className="leaving">{homeHints[(tick - 1) % homeHints.length]}</span>}
+    <span key={tick}>{homeHints[tick % homeHints.length]}</span>
+  </span>;
+}
+
+export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOverlayChange, externalOverlayOpen = false, initialSkill = null, initialQuery = '', initialDraft = null, simple = false, conversation = false, home = conversation }, ref) {
   const id = useId();
   const { startAgentTask } = useContext(SpaceContext);
   const [query, setQuery] = useState(initialDraft?.query ?? initialQuery);
@@ -74,8 +92,9 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
   const selectedProject = projects.find(project => project.id === selectedProjectId);
   const taskMode = mode === '任务';
   const inlineKind = INLINE_PANEL_LABELS[overlay] ? overlay : null;
-  const expansionKind = inlineKind || (taskMode ? 'task' : null);
   const localTask = taskMode && runLocation === 'local';
+  const showTaskBar = taskMode && (!home || localTask);
+  const expansionKind = inlineKind || (showTaskBar ? 'task' : null);
   const selectedApproval = APPROVAL_POLICIES.find(entry => entry.id === approvalPolicy) || APPROVAL_POLICIES[0];
   const dockControlsHidden = useComposerScroll(wrapRef, {
     overlayOpen: anyOverlay || externalOverlayOpen,
@@ -354,7 +373,7 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
     }
     onSubmit?.({ query: `${skill?.prompt || ''}${query}`.trim(), skill, mode, model: modelSummary, models: modelSelection.models, multiModel: modelSelection.multiple, reference: references.map(entry => `${entry.title}\n${entry.url}`).join('\n\n'),
       taskContext: taskMode ? {
-        project: selectedProject?.name || '', plugins: [], runLocation,
+        project: showTaskBar ? selectedProject?.name || '' : '', plugins: [], runLocation,
         approvalPolicy: localTask ? selectedApproval?.name || '' : '',
       } : null,
       attachments: filesRef.current.map(({ previewUrl, file: sourceFile, ...file }) => ({ ...file, isImage: Boolean(previewUrl) })) });
@@ -384,9 +403,19 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
     return persistCommands(customCommands.filter(command => command.id !== commandId));
   }
 
-  return <div ref={wrapRef} className="tb-composer-wrap" data-expansion={expansionKind || undefined} data-task-mode={taskMode || undefined} data-inline-panel={inlineKind || undefined} onKeyDown={expansionKeydown} data-composer-owner={id} style={{ '--composer-input-height': `${inputHeight}px`, '--composer-skill-indent': `${skillWidth}px` }}>
+  const addButton = (
+    <button ref={node => { triggers.current.add = node; }} type="button"
+      className={`tb-composer-icon tb-composer-plus${overlay === 'add' ? ' is-open' : ''}`}
+      aria-label="添加参考内容" aria-haspopup="dialog" aria-expanded={overlay === 'add'}
+      aria-controls={overlay === 'add' ? `${id}-add` : undefined}
+      onClick={() => { setAddCategory('all'); toggleOverlay('add'); }}>
+      {home ? <ComposerModeIcon name={overlay === 'add' ? 'close' : 'icon-tiji'} /> : <Plus size={18} />}
+    </button>
+  );
+
+  return <div ref={wrapRef} className="tb-composer-wrap" data-expansion={expansionKind || undefined} data-task-mode={showTaskBar || undefined} data-inline-panel={inlineKind || undefined} onKeyDown={expansionKeydown} data-composer-owner={id} style={{ '--composer-input-height': `${inputHeight}px`, '--composer-skill-indent': `${skillWidth}px` }}>
     <div className="tb-composer-frame">
-    <ComposerExpansion kind={taskMode ? 'task' : null} ownerRef={wrapRef} disabled={dockControlsHidden} side="top" heightProperty="--composer-task-height">
+    <ComposerExpansion kind={showTaskBar ? 'task' : null} ownerRef={wrapRef} disabled={dockControlsHidden} side="top" heightProperty="--composer-task-height">
       <div id={`${id}-mount`} className="tb-task-mount" role="group" aria-label="任务挂载区">
         <div className="tb-task-mount-controls">
           <button ref={node => { triggers.current.project = node; }} type="button" className={`tb-task-mount-button tb-task-project${overlay === 'project' ? ' is-open' : ''}`} aria-label={selectedProject ? `选择项目：${selectedProject.name}` : '选择项目'} title={selectedProject?.name || '选择项目'} aria-haspopup="dialog" aria-expanded={overlay === 'project'} aria-controls={overlay === 'project' ? `${id}-project` : undefined} onClick={() => toggleOverlay('project')}><Folder size={14} /><span>{selectedProject?.name || '选择项目'}</span></button>
@@ -409,43 +438,47 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
         </div>)}
       </div>}
       {references.length > 0 && <div className="tb-composer-references" data-dock-secondary inert={dockControlsHidden} aria-hidden={dockControlsHidden} role="list" aria-label="已添加的参考内容">{references.map(entry => <div className="tb-reference-chip" role="listitem" key={entry.url}>{entry.kind === 'bookmark' ? <Star size={13} /> : <Globe size={13} />}<span title={`${entry.title}\n${entry.url}`}>{entry.title}</span><button type="button" aria-label={`移除参考：${entry.title}`} onClick={() => { setReferences(current => current.filter(item => item.url !== entry.url)); focusInput(); }}><X size={12} /></button></div>)}</div>}
-      <div ref={inputFrameRef} className={`tb-composer-input-frame${skill ? ' has-skill' : ''}${skillStacked ? ' is-skill-stacked' : ''}`}>
-      <div ref={inputMeasureRef} className="tb-composer-input-measure" aria-hidden="true">{skill && <span className="tb-composer-skill-spacer" />}{query + '\u200b'}</div>
-      {skill && <span ref={skillRef} className="tb-composer-skill" title={`妙招：${skill.name}`} style={{ transform: `translateY(-${skillScrollTop}px)` }}>
-        <Lightbulb size={16} aria-hidden="true" />
-        <span id={`${id}-skill`}>{skill.name}</span>
-        <button type="button" aria-label={`移除妙招：${skill.name}`} onClick={removeSkill}><X size={12} aria-hidden="true" /></button>
-      </span>}
-      <textarea
-        ref={inputRef}
-        className="tb-composer-input"
-        value={query}
-        rows={2}
-        aria-label={initialSkill ? '补充小组件需求' : '输入关键词搜索'}
-        aria-describedby={skill ? `${id}-skill` : undefined}
-        placeholder={skill ? '' : localTask ? '描述希望在本地电脑上完成的任务' : taskMode ? '描述你想完成的任务' : '输入关键词搜索'}
-        onChange={event => { const value=event.target.value; if(value.endsWith('@') && (value.length===1 || /\s/.test(value.at(-2)))) {setQuery(value.slice(0,-1));setAddCategory('all');setOverlay('add');} else setQuery(value); }}
-        onScroll={event => setSkillScrollTop(event.currentTarget.scrollTop)}
-        onCompositionStart={() => { compositionRef.current = true; }}
-        onCompositionEnd={() => { compositionRef.current = false; }}
-        onKeyDown={event => {
-          if (skill && event.key === 'Backspace' && !event.nativeEvent.isComposing && !compositionRef.current && event.currentTarget.selectionStart === 0 && event.currentTarget.selectionEnd === 0) {
-            event.preventDefault(); removeSkill(); return;
-          }
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !compositionRef.current) {
-            event.preventDefault(); submit();
-          }
-        }}
-      />
+      <div className="tb-composer-editor-row">
+        {home && <span className="home-editor-icon" aria-hidden="true">
+          <ComposerModeIcon name={localTask ? 'laptop' : taskMode ? 'cloud' : 'messageCircle'}/>
+        </span>}
+        <div ref={inputFrameRef} className={`tb-composer-input-frame${skill ? ' has-skill' : ''}${skillStacked ? ' is-skill-stacked' : ''}`}>
+        <div ref={inputMeasureRef} className="tb-composer-input-measure" aria-hidden="true">{skill && <span className="tb-composer-skill-spacer" />}{query + '\u200b'}</div>
+        {skill && <span ref={skillRef} className="tb-composer-skill" title={`妙招：${skill.name}`} style={{ transform: `translateY(-${skillScrollTop}px)` }}>
+          <Lightbulb size={16} aria-hidden="true" />
+          <span id={`${id}-skill`}>{skill.name}</span>
+          <button type="button" aria-label={`移除妙招：${skill.name}`} onClick={removeSkill}><X size={12} aria-hidden="true" /></button>
+        </span>}
+        {home && !conversation && !skill && !taskMode && !query && !modelSelection.multiple && <HomeInputHint/>}
+        <textarea
+          ref={inputRef}
+          className="tb-composer-input"
+          value={query}
+          rows={2}
+          aria-label={initialSkill ? '补充小组件需求' : conversation ? '继续提问，或输入 @ 来引用内容' : '输入关键词搜索'}
+          aria-describedby={skill ? `${id}-skill` : undefined}
+          placeholder={skill || (home && !conversation && !taskMode && !modelSelection.multiple) ? '' : localTask ? '描述希望在本地电脑上完成的任务' : taskMode ? '描述你想完成的任务' : conversation ? '继续提问，或输入 @ 来引用内容' : '输入关键词搜索'}
+          onChange={event => { const value=event.target.value; if(value.endsWith('@') && (value.length===1 || /\s/.test(value.at(-2)))) {setQuery(value.slice(0,-1));setAddCategory('all');setOverlay('add');} else setQuery(value); }}
+          onScroll={event => setSkillScrollTop(event.currentTarget.scrollTop)}
+          onCompositionStart={() => { compositionRef.current = true; }}
+          onCompositionEnd={() => { compositionRef.current = false; }}
+          onKeyDown={event => {
+            if (skill && event.key === 'Backspace' && !event.nativeEvent.isComposing && !compositionRef.current && event.currentTarget.selectionStart === 0 && event.currentTarget.selectionEnd === 0) {
+              event.preventDefault(); removeSkill(); return;
+            }
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !compositionRef.current) {
+              event.preventDefault(); submit();
+            }
+          }}
+        />
+        </div>
       </div>
       {fileError && <div className="tb-composer-file-error" data-dock-secondary inert={dockControlsHidden} aria-hidden={dockControlsHidden} role="alert"><span>{fileError}</span><button type="button" aria-label="关闭文件提示" onClick={() => setFileError('')}><X size={13} /></button></div>}
       <div className="tb-composer-toolbar">
         <div className="tb-composer-start">
-          <button ref={node => { triggers.current.add = node; }} type="button" className={`tb-composer-icon tb-composer-plus${overlay === 'add' ? ' is-open' : ''}`} aria-label="添加参考内容" aria-haspopup="dialog" aria-expanded={overlay === 'add'} aria-controls={overlay === 'add' ? `${id}-add` : undefined} onClick={() => {setAddCategory('all');toggleOverlay('add');}}><Plus size={18} /></button>
-          {!simple && <>
-          <div className="tb-composer-modes" data-selected-mode={!taskMode?'chat':runLocation} data-dock-secondary inert={dockControlsHidden} aria-hidden={dockControlsHidden} role="group" aria-label="模式">{[{key:'chat',label:'对话',icon:'messageCircle'},{key:'cloud',label:'云端任务',icon:'cloud'},{key:'local',label:'本地任务',icon:'laptop'}].map(({key,label,icon})=><button type="button" key={key} aria-label={label} title={label} aria-pressed={key==='chat'?!taskMode:taskMode&&runLocation===key} onClick={()=>changeMode(key==='chat'?'对话':'任务',key==='chat'?runLocation:key)}><ComposerModeIcon name={icon}/></button>)}</div>
-          <button ref={node => { triggers.current.ideas = node; }} type="button" data-dock-secondary inert={dockControlsHidden} aria-hidden={dockControlsHidden} className={`tb-composer-icon tb-composer-ideas${overlay === 'add' && addCategory === 'skills' ? ' is-open' : ''}`} aria-label="妙招" title="妙招" aria-haspopup="menu" aria-expanded={overlay === 'add' && addCategory === 'skills'} aria-controls={overlay === 'add' && addCategory === 'skills' ? `${id}-ideas` : undefined} onClick={() => {setAddCategory('skills');setOverlay(current=>current==='add'&&addCategory==='skills'?null:'add');}}><Lightbulb size={18} aria-hidden="true" /></button>
-          </>}
+          {addButton}
+          {!simple && <div className="tb-composer-modes" data-selected-mode={!taskMode?'chat':runLocation} data-dock-secondary inert={dockControlsHidden} aria-hidden={dockControlsHidden} role="group" aria-label="模式">{[{key:'chat',label:'对话',icon:'messageCircle'},{key:'cloud',label:'云端任务',icon:'cloud'},{key:'local',label:'本地任务',icon:'laptop'}].map(({key,label,icon})=><button type="button" key={key} aria-label={label} title={label} aria-pressed={key==='chat'?!taskMode:taskMode&&runLocation===key} onClick={()=>changeMode(key==='chat'?'对话':'任务',key==='chat'?runLocation:key)}><ComposerModeIcon name={icon}/></button>)}</div>}
+          {!home && !simple && <button ref={node => { triggers.current.ideas = node; }} type="button" data-dock-secondary inert={dockControlsHidden} aria-hidden={dockControlsHidden} className={`tb-composer-icon tb-composer-ideas${overlay === 'add' && addCategory === 'skills' ? ' is-open' : ''}`} aria-label="妙招" title="妙招" aria-haspopup="menu" aria-expanded={overlay === 'add' && addCategory === 'skills'} aria-controls={overlay === 'add' && addCategory === 'skills' ? `${id}-ideas` : undefined} onClick={() => {setAddCategory('skills');setOverlay(current=>current==='add'&&addCategory==='skills'?null:'add');}}><Lightbulb size={18} aria-hidden="true" /></button>}
         </div>
         <div className="tb-composer-end">
           <button ref={node => { triggers.current.model = node; }} type="button" className={`tb-model-trigger${overlay === 'model' ? ' is-open' : ''}`} aria-label={`选择模型：${modelLabel}`} title={modelSummary || '选择模型'} aria-haspopup="menu" aria-expanded={overlay === 'model'} aria-controls={overlay === 'model' ? `${id}-model` : undefined} onClick={() => toggleOverlay('model')}><span>{modelLabel}</span><ChevronDown size={14} /></button>
@@ -454,7 +487,7 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
       </div>
     </form>
 
-    <ComposerExpansion kind={inlineKind} ownerRef={wrapRef} disabled={dockControlsHidden} reserveTaskSpace={taskMode}>
+    <ComposerExpansion kind={inlineKind} ownerRef={wrapRef} disabled={dockControlsHidden} reserveTaskSpace={showTaskBar}>
       {inlineKind && <ComposerInlinePanel key={inlineKind} kind={inlineKind} id={`${id}-${inlineKind}`} label={INLINE_PANEL_LABELS[inlineKind]} active={!dockControlsHidden}>
         {inlineKind === 'add' && <ComposerAddMenu active={!dockControlsHidden} initialCategory={addCategory} mode={!taskMode?'chat':runLocation} customCommands={customCommands} onReferences={addReferences} onFiles={openFiles} onFolder={openFolder} onSkill={item=>{setSkill({name:item.name,prompt:item.prompt});closePopover();requestAnimationFrame(focusInput);}} onManage={()=>{setOverlay(null);setCommandEditor('manage');}}/>}
         {inlineKind === 'model' && <ComposerModelMenu selection={modelSelection}
@@ -472,7 +505,7 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
         onModeChange={multiple => setModelSelection(current => setReplyModelMode(current, multiple))}/>
     </ComposerPopover></NativePopover>}
 
-    {taskMode && overlay === 'project' && <TaskMountMenus key={overlay} kind={overlay} anchor={triggers.current[overlay]} id={`${id}-${overlay}`} Popover={ComposerPopover} onClose={closePopover}
+    {showTaskBar && overlay === 'project' && <TaskMountMenus key={overlay} kind={overlay} anchor={triggers.current[overlay]} id={`${id}-${overlay}`} Popover={ComposerPopover} onClose={closePopover}
       projects={projects} onCreateProject={createProject} selectedProjectId={selectedProjectId} onSelectProject={selectProject}
       onRenameProject={renameProject} onDeleteProject={deleteProject} onCreateFromFolder={createProjectFromFolder}
       runLocation={runLocation} onRunLocationChange={setRunLocation} />}

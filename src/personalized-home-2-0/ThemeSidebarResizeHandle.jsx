@@ -37,7 +37,7 @@ export default function ThemeSidebarResizeHandle() {
   useLayoutEffect(() => {
     const element = handle.current;
     const panelHost = element.closest('.browser-theme-panel-host') || element.closest('.home-layout');
-    const container = panelHost.closest('.browser-content-row') || panelHost;
+    const container = panelHost.closest('.browser-content-row, .vertical-workarea') || panelHost;
     host.current = panelHost;
     try {
       const defaultKey = `${STORAGE_KEY}-default`;

@@ -1,6 +1,5 @@
 import { useRef } from 'react';
-import { X } from '../../icons';
-import { CircleHelp } from 'lucide-react';
+import BookmarkGlyph from './BookmarkGlyph';
 import '../../../styles/dropdown.css';
 
 export default function BookmarkHelp() {
@@ -16,11 +15,11 @@ export default function BookmarkHelp() {
     panel.querySelector('button').focus({ preventScroll: true });
   }
   return <>
-    <button ref={triggerRef} className="bkm-icon bkm-help-trigger" aria-label="操作帮助" title="操作帮助" aria-haspopup="dialog" aria-controls="bookmark-help" onClick={toggle}><CircleHelp size={16}/></button>
+    <button ref={triggerRef} className="bkm-icon bkm-help-trigger" aria-label="操作帮助" title="操作帮助" aria-haspopup="dialog" aria-controls="bookmark-help" onClick={toggle}><BookmarkGlyph name="circleHelp"/></button>
     <div ref={panelRef} id="bookmark-help" className="bkm-help-panel dropdown-surface" popover="auto" role="dialog" aria-label="收藏操作帮助" onKeyDown={event => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
     }}>
-      <div className="bkm-help-heading"><h3>操作帮助</h3><button className="bkm-icon" aria-label="关闭操作帮助" onClick={close}><X size={15}/></button></div>
+      <div className="bkm-help-heading"><h3>操作帮助</h3><button className="bkm-icon" aria-label="关闭操作帮助" onClick={close}><BookmarkGlyph name="close" size={15}/></button></div>
       <dl>
         <div><dt>连续选择</dt><dd>Shift + 点击</dd></div>
         <div><dt>多项选择</dt><dd>⌘ / Ctrl + 点击</dd></div>

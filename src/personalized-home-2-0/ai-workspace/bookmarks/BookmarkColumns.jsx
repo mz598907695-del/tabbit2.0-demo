@@ -1,5 +1,6 @@
+import BookmarkGlyph from './BookmarkGlyph';
+import BookmarkColumnResize from './BookmarkColumnResize';
 import { useEffect, useRef } from 'react';
-import { ArrowUpRight, Folder, Pencil } from '../../icons';
 
 import BookmarkRow from './BookmarkRow';
 import BookmarkSiteIcon from './BookmarkSiteIcon';
@@ -25,14 +26,15 @@ export default function BookmarkColumns({ groups, selected, selectedNodes, count
             {rows.map((node, rowIndex) => <BookmarkRow key={node.id} node={node} index={rowIndex} siblings={rows} column active={groups[index + 1]?.folder.id === node.id}
               onBack={() => { if (index > 0) { rowProps.navigate(groups[index - 1].folder.id); requestAnimationFrame(() => rail.current?.querySelector(`[data-bookmark-id="${CSS.escape(folder.id)}"]`)?.focus()); } }} selected={selected.has(node.id)} count={counts[node.id] || 0} cut={clipboard?.mode === 'cut' && clipboard.ids.includes(node.id)} {...rowProps}/>)}
           </div>
-          {!rows.length && <div className="bkm-column-empty"><Folder size={26} strokeWidth={1.25}/><span>暂无内容</span><button className="bkm-text-button" onClick={() => createAction('bookmark', folder.id)}>添加收藏</button></div>}
+          {!rows.length && <div className="bkm-column-empty"><BookmarkGlyph name="folder" size={26} strokeWidth={1.25}/><span>暂无内容</span><button className="bkm-text-button" onClick={() => createAction('bookmark', folder.id)}>添加收藏</button></div>}
           {marquee?.containerId === folder.id && <div className="bkm-marquee" style={{ left: marquee.left, top: marquee.top, width: marquee.width, height: marquee.height }}/>}
         </div>
       </div>
+      <BookmarkColumnResize/>
     </section>; })}
     <aside className="bkm-column-preview" aria-label="收藏预览">
-      {preview ? <><BookmarkSiteIcon node={preview} size={32}/><h3>{preview.title}</h3><p className="bkm-preview-url">{preview.url}</p>{(preview.note || preview.description || preview.excerpt) && <p>{preview.note || preview.description || preview.excerpt}</p>}<div className="bkm-preview-actions"><button className="bkm-button is-primary" onClick={() => openNode(preview)}><ArrowUpRight size={15}/>打开网页</button><button className="bkm-button" onClick={() => onEdit(preview)}><Pencil size={14}/>编辑</button></div></>
-        : <><Folder size={32} strokeWidth={1.25}/><p>{selectedNodes.length > 1 ? `已选择 ${selectedNodes.length} 项` : '选择文件夹，向右浏览下一层'}<br/><small>{selectedNodes.length > 1 ? '使用下方工具栏批量整理' : '选择网页可查看地址与备注'}</small></p></>}
+      {preview ? <><BookmarkSiteIcon node={preview} size={32}/><h3>{preview.title}</h3><p className="bkm-preview-url">{preview.url}</p>{(preview.note || preview.description || preview.excerpt) && <p>{preview.note || preview.description || preview.excerpt}</p>}<div className="bkm-preview-actions"><button className="bkm-button is-primary" onClick={() => openNode(preview)}><BookmarkGlyph name="arrowUpRight" size={15}/>打开网页</button><button className="bkm-button" onClick={() => onEdit(preview)}><BookmarkGlyph name="pencil" size={14}/>编辑</button></div></>
+        : <><BookmarkGlyph name="folder" size={32} strokeWidth={1.25}/><p>{selectedNodes.length > 1 ? `已选择 ${selectedNodes.length} 项` : '选择文件夹，向右浏览下一层'}<br/><small>{selectedNodes.length > 1 ? '使用下方工具栏批量整理' : '选择网页可查看地址与备注'}</small></p></>}
     </aside>
   </div>;
 }

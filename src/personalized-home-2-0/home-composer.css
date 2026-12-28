@@ -1,0 +1,100 @@
+@scope (.personalized-home) {
+.tb-composer-editor-row { display:contents; }
+
+/* Web 首页和完整会话共用输入框，侧栏和小组件独立。 */
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) > .tb-composer-wrap {
+  --home-corner-scale:1;
+  --home-input-radius:calc((20px + 8px * var(--dock-progress, 0)) * var(--home-corner-scale));
+  --home-shell-radius:calc(26px * var(--home-corner-scale));
+}
+@supports (corner-shape:superellipse(1.5)) {
+  /* Match the diagonal inset of the original 20px and 26px circular corners. */
+  :is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) > .tb-composer-wrap { --home-corner-scale:1.35; }
+  :is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer,
+  :is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer-surface,
+  :is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer-surface::before,
+  :is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer-surface::after,
+  :is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) > .tb-composer-wrap > .tb-composer-frame::before {
+    corner-shape:superellipse(1.5);
+  }
+}
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer,
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer-surface { border-radius:var(--home-input-radius); }
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer-surface {
+  --home-content-surface-fill:rgb(255 255 255 / 90%);
+  --composer-surface-blur:blur(16px) saturate(100%);
+  --composer-surface-edge:inset 0 0 0 .5px rgb(0 0 0 / 8%);
+  --composer-surface-shadow:0 1px 3px rgb(0 0 0 / 3%);
+  --composer-surface-active-shadow:0 1px 3px rgb(0 0 0 / 3%);
+  transition:box-shadow 200ms ease;
+}
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer-surface::before { transition:filter 200ms ease; }
+:scope[data-theme='dark'] :is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer-surface {
+  --home-content-surface-fill:hsl(0 0% 35% / 35%);
+  --composer-surface-noise:none;
+  --composer-surface-blur:blur(60px) saturate(100%);
+  --composer-surface-brightness:1;
+  --composer-surface-edge:inset 0 .5px 0 rgb(255 255 255 / 20%), inset 0 -.5px 0 rgb(255 255 255 / 8%);
+  --composer-surface-shadow:none;
+  --composer-surface-active-shadow:none;
+}
+:scope[data-theme='dark'] :is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) > .tb-composer-wrap[data-expansion] .tb-composer-surface {
+  --composer-surface-brightness:1.4;
+}
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) > .tb-composer-wrap > .tb-composer-frame::before {
+  border:0 solid transparent;
+  background:rgb(0 0 0 / 3%);
+  -webkit-backdrop-filter:var(--home-shell-backdrop, none);
+  backdrop-filter:var(--home-shell-backdrop, none);
+}
+.home[data-theme-source="gallery"] .home-feed > .tb-composer-wrap[data-expansion] {
+  --home-shell-backdrop:blur(60px);
+}
+:scope[data-theme='dark'] :is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) > .tb-composer-wrap > .tb-composer-frame::before {
+  background:rgb(255 255 255 / 5%);
+}
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) > .tb-composer-wrap[data-expansion] > .tb-composer-frame::before {
+  --home-shell-top-radius:calc(var(--home-input-radius) + 6px * var(--home-corner-scale) * (1 - var(--home-task-visibility, 0)));
+  border-radius:var(--home-shell-top-radius) var(--home-shell-top-radius) var(--home-shell-radius) var(--home-shell-radius);
+}
+/* Web keeps the upper corners tighter while the local task bar is visible. */
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) > .tb-composer-wrap:has(.tb-composer-modes[data-selected-mode="local"]) {
+  --home-task-visibility:var(--dock-secondary-opacity, 1);
+}
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer-editor-row { display:flex; min-width:0; min-height:52px; }
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer-input-frame { flex:1; }
+.home-editor-icon, .home-input-hint {
+  height:24px;
+  color:var(--home-composer-custom-quaternary,var(--chat-input-placeholder));
+  pointer-events:none;
+  transform:translate(calc(40px * var(--dock-progress)), calc(var(--dock-input-shift, 4px) * var(--dock-progress)));
+}
+.home-editor-icon { flex:0 0 32px; margin-right:1px; display:grid; place-items:center; }
+.home-editor-icon svg { width:16px; height:16px; }
+.home-input-hint {
+  position:absolute;
+  inset:0 0 auto;
+  width:calc(100% - (48px + var(--dock-end-width, 148px)) * var(--dock-progress));
+  overflow:hidden;
+  font-size:14px;
+  line-height:24px;
+}
+.home-input-hint > span {
+  position:absolute;
+  inset:0;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  overflow:hidden;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .home-input-hint > span { animation:home-hint-in .5s cubic-bezier(.4,0,.2,1) both; }
+  .home-input-hint > .leaving { animation-name:home-hint-out; }
+}
+@keyframes home-hint-in { from { transform:translateY(100%); opacity:0; } }
+@keyframes home-hint-out { to { transform:translateY(-100%); opacity:0; } }
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer-end { gap:8px; }
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer-icon svg { width:16px; height:16px; }
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer-plus { border:.5px solid var(--color-border-a1); box-shadow:none; }
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-composer-plus.is-open > svg { transform:none; }
+:is(.home-feed,.aiw-conversation-footer,.aiw-conversation-edit) .tb-model-trigger { max-width:160px; font-size:13px; line-height:24px; font-weight:400; }
+}

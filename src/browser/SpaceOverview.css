@@ -217,6 +217,8 @@ body[data-space-overview="returning"] .glass-surface::before { opacity: 0; }
   .overview-grid > button { width: calc((100% - 32px) / 2); }
 }
 .overview-image[data-wallpaper] { will-change: transform; }
+.overview-image[data-wallpaper] > .browser-window::before,
+.overview-wallpaper { opacity:var(--wallpaper-opacity, 1); }
 .overview-image[data-wallpaper] > .browser-window::before {
   content: "";
   position: absolute;

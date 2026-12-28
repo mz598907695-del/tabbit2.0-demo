@@ -74,7 +74,10 @@
         [self.content evaluateJavaScript:[self.payload stringByAppendingString:@"; document.querySelector('.profile-menu-bell')?.focus();void 0"] completionHandler:nil];
         return;
     }
-    if ([message.body isKindOfClass:NSDictionary.class] && [message.body[@"selection"] isKindOfClass:NSDictionary.class]) {
+    if ([message.body isKindOfClass:NSDictionary.class] &&
+        ([message.body[@"selection"] isKindOfClass:NSDictionary.class] ||
+         [message.body[@"pins"] isKindOfClass:NSArray.class] ||
+         [message.body[@"prefs"] isKindOfClass:NSDictionary.class])) {
         [self finish:message.body];
         return;
     }
@@ -150,7 +153,7 @@ void tabbit_menu_panel(void *pointer, const char *html, const char *data, unsign
     panel.session = session;
     NSString *json = [NSString stringWithUTF8String:data];
     NSDictionary *params = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
-    NSDictionary *widths = @{@"notifications":@570, @"history":@230, @"model":@280, @"approval":@336, @"choice":@230, @"tabs":@280, @"space":@230, @"profile":@320, @"more":@260, @"ideas":@280};
+    NSDictionary *widths = @{@"chatSettings":@288, @"chatHistory":@320, @"translate":@320, @"extensions":@320, @"notifications":@570, @"history":@230, @"model":@280, @"approval":@336, @"choice":@230, @"tabs":@280, @"space":@230, @"profile":@320, @"more":@260, @"ideas":@286};
     NSNumber *size = [params isKindOfClass:NSDictionary.class] ? widths[params[@"kind"]] : nil;
     if (!size || !owner.window.visible || (!html && !panel.document)) { [panel finish:@"fallback"]; return; }
     panel.profile = [params[@"kind"] isEqual:@"profile"];

@@ -1,6 +1,7 @@
 @scope (.personalized-home) {
 :scope:has(.tb-composer-wrap[data-inline-panel="add"]) .corner-promotion { visibility:hidden;pointer-events:none; }
 .uploaded-wallpaper-background {
+  opacity:var(--wallpaper-opacity, 1);
   position: absolute;
   inset: 0;
   z-index: 0;
