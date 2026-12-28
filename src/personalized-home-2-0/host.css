@@ -5,7 +5,7 @@
 @scope (.personalized-home) {
   :scope {position:relative;display:block;min-width:0;min-height:0;height:100%;isolation:isolate;}
   .widget-ai-chat {position:absolute;}
-  :scope.browser-theme-panel-host .theme-sidebar {width:var(--theme-sidebar-width,320px);height:100%;order:0;}
-  :scope.browser-theme-panel-host .theme-sidebar-content {width:var(--theme-sidebar-width,320px);}
+  :scope.browser-theme-panel-host .theme-sidebar {width:var(--theme-sidebar-width,300px);height:100%;order:0;}
+  :scope.browser-theme-panel-host .theme-sidebar-content {width:var(--theme-sidebar-width,300px);}
   .aiws-header :is(.aiws-segments[role="tablist"], .aiws-category-scroll) button, .widget-ai-artwork-temperature, .utility-reset-word, .widget-calendar-grid .widget-calendar-weekday {font-family:var(--home-font-family);}
 }

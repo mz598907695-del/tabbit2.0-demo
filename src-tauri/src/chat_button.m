@@ -1,5 +1,6 @@
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
+#import <QuartzCore/QuartzCore.h>
 
 // WebKit owns focus, accessibility, and activation. Only the material and
 // label are drawn above it, so clicks still dismiss menus and blur the address.
@@ -61,6 +62,9 @@ void tabbit_chat_button(void *pointer, const double *layout, const unsigned char
     NSRect rect = chatFrame(owner, layout);
     if (!surface) {
         surface = [[TBChatSurface alloc] initWithFrame:rect];
+        // Keep the toolbar anchored to the top right between WebKit resize events.
+        surface.autoresizingMask = NSViewMinXMargin |
+            (owner.superview.flipped ? NSViewMaxYMargin : NSViewMinYMargin);
         NSImage *image = [[NSImage alloc] initWithData:[NSData dataWithBytes:svg length:length]];
         image.template = YES;
         surface.label.image = image;
@@ -108,11 +112,29 @@ void tabbit_chat_composer(void *pointer, const double *layout) {
         [owner.superview addSubview:material positioned:NSWindowBelow relativeTo:owner];
     }
     material.frame = rect;
-    CGFloat radius = layout[5] * NSWidth(owner.bounds) / layout[4];
+    CGFloat scale = NSWidth(owner.bounds) / layout[4];
+    CGFloat radius = layout[5] * scale;
     if (@available(macOS 26.0, *)) {
         ((NSGlassEffectView *)material).cornerRadius = radius;
     } else {
         material.layer.cornerRadius = radius;
+    }
+    // AppKit offers one glass radius. Clip just the upper corners when the
+    // reference picker expands, leaving the native lower corners unchanged.
+    CGFloat top = layout[7] * scale;
+    if (top > radius) {
+        material.wantsLayer = YES;
+        CAShapeLayer *mask = [CAShapeLayer layer];
+        CGRect bounds = material.bounds;
+        mask.frame = bounds;
+        bounds.size.height += top;
+        if (!material.flipped) bounds.origin.y -= top;
+        CGPathRef path = CGPathCreateWithRoundedRect(bounds, top, top, NULL);
+        mask.path = path;
+        CGPathRelease(path);
+        material.layer.mask = mask;
+    } else {
+        material.layer.mask = nil;
     }
     material.alphaValue = layout[6];
 }

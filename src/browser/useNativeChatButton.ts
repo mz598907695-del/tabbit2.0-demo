@@ -14,7 +14,8 @@ export function useNativeChatButton(mode: string, covered: boolean) {
     const sync = () => {
       const { left, top, width, height } = button.getBoundingClientRect();
       const layout = width && height ? [left, top, width, height, window.innerWidth] : null;
-      const key = JSON.stringify(layout);
+      // AppKit measures from the bottom even on height-only window resizes.
+      const key = JSON.stringify([layout,window.innerHeight]);
       if (key === previous) return;
       previous = key;
       void invoke('chat_button', { layout }).then(() => {

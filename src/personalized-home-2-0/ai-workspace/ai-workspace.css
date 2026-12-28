@@ -2,7 +2,7 @@
 .aiw-shell { --aiw-topbar-height:48px; --aiw-sticky-surface:transparent; position:relative; height:var(--home-viewport-height); min-width:320px; overflow:hidden; }
 :scope[data-theme="dark"] .aiw-shell { --aiw-sticky-surface:transparent; }
 .aiw-shell[hidden] { display:none; }
-.aiw-shell.is-open { display:grid; grid-template-columns:256px minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+.aiw-shell.is-open { display:grid; grid-template-columns:224px minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
 .aiw-shell.is-open[data-variant="3"] { grid-template-columns:312px minmax(0,1fr); }
 .aiw-shell.is-open[data-variant="4"] { grid-template-columns:280px minmax(0,1fr); }
 .aiw-shell.is-open[data-variant="6"] { grid-template-columns:88px minmax(0,1fr); }

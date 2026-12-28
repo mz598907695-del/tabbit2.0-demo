@@ -26,7 +26,7 @@ export default function SidebarResizeHandle() {
     const shell = handle.current.parentElement;
     preferred.current = SIDEBAR_WIDTH_DEFAULT;
     try {
-      // Apply the requested default once, replacing older stored widths such as 224px.
+      // Apply the new default once.
       // Subsequent manual resizing still persists normally.
       const defaultKey = `${SIDEBAR_WIDTH_KEY}-default`;
       if (localStorage.getItem(defaultKey) !== String(SIDEBAR_WIDTH_DEFAULT)) {

@@ -90,8 +90,10 @@
 - (void)present {
     unsigned int session = self.session;
     if (!session || !self.ready) return;
-    [self.content evaluateJavaScript:self.payload completionHandler:^(id height, NSError *error) {
-        if (self.session != session) return;
+    // Session numbers are local to each window, but this panel is shared.
+    NSString *request = self.payload;
+    [self.content evaluateJavaScript:request completionHandler:^(id height, NSError *error) {
+        if (self.session != session || self.payload != request) return;
         NSWindow *window = self.owner.window;
         if (error || !window.visible || ![height isKindOfClass:NSNumber.class] || [height doubleValue] <= 0) {
             [self finish:@"fallback"];
@@ -102,9 +104,11 @@
         CGFloat room = MAX(NSMinY(rect)-NSMinY(screen), NSMaxY(screen)-NSMaxY(rect)) - 36;
         self.popover.contentSize = NSMakeSize(self.content.frame.size.width, MIN([height doubleValue], MAX(120,room)));
         [self.content setFrameSize:self.popover.contentSize];
-        TBWhenPainted(self.content, ^{
-            if (self.session != session) return;
-            if (self.owner.window != window || !window.visible) {
+        // A detached menu may still have the empty warm-up frame after layout.
+        // Only a successful paint may reveal it. Fall back on timeout or error.
+        TBWaitForPaint(self.content, 1000, ^(BOOL painted) {
+            if (self.session != session || self.payload != request) return;
+            if (!painted || self.owner.window != window || !window.visible) {
                 [self finish:@"fallback"];
                 return;
             }
@@ -126,6 +130,10 @@
     [self finish:@"fallback"];
 }
 
+- (void)webView:(WKWebView *)webView didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    if (error.code != NSURLErrorCancelled) [self webViewWebContentProcessDidTerminate:webView];
+}
+
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
     if (error.code != NSURLErrorCancelled) [self webViewWebContentProcessDidTerminate:webView];
 }
@@ -140,10 +148,11 @@ void tabbit_menu_panel(void *pointer, const char *html, const char *data, unsign
         return;
     }
     if (!panel) panel = [TBMenuPanel new];
+    NSString *document = html ? [NSString stringWithUTF8String:html] : nil;
     if (!session && html) {
-        if (!panel.session) {
+        if (!panel.session && !panel.document) {
             panel.ready = NO;
-            panel.document = [NSString stringWithUTF8String:html];
+            panel.document = document;
             [panel.content loadHTMLString:panel.document baseURL:nil];
         }
         return;
@@ -164,9 +173,11 @@ void tabbit_menu_panel(void *pointer, const char *html, const char *data, unsign
     panel.popover.contentSize = NSMakeSize(size.doubleValue, 1000);
     [panel.content setFrameSize:panel.popover.contentSize];
     panel.payload = [NSString stringWithFormat:@"window.renderMenu(%@,%@)", json, dark ? @"true" : @"false"];
-    if (html) {
+    // A new owner (including detached Chat) can send the same document again.
+    // Reuse the in-flight navigation or the already painted document.
+    if (document && ![panel.document isEqualToString:document]) {
         panel.ready = NO;
-        panel.document = [NSString stringWithUTF8String:html];
+        panel.document = document;
         [panel.content loadHTMLString:panel.document baseURL:nil];
     } else {
         [panel present];

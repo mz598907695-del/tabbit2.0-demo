@@ -8,8 +8,12 @@ import {useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore} fr
 import {ArrowUp} from '../personalized-home-2-0/icons';
 import {Cpu, X} from 'lucide-react';
 import ComposerModeIcon from '../personalized-home-2-0/ComposerModeIcon';
-import {INITIAL_DATA} from '../personalized-home-2-0/ai-workspace/workspace-data';
+import {ConversationSession} from '../personalized-home-2-0/ai-workspace/WorkspaceConversation';
+import {initialConversationMessages, makeConversationExchange} from '../personalized-home-2-0/ai-workspace/workspace-conversation-data';
+import {INITIAL_DATA, readWorkspaceData} from '../personalized-home-2-0/ai-workspace/workspace-data';
 import './chat-sidebar.css';
+
+const MIN_CHAT_WIDTH = 300;
 
 function DockedIcon(){return <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -42,8 +46,8 @@ function ScreenShotIcon(){return <svg
       </g>
     </svg>}
 
-export default function ChatSidebar({open,onClose}) {
-  const [width,setWidth]=useState(348);
+export default function ChatSidebar({open,onClose,covered=false}) {
+  const [width,setWidth]=useState(MIN_CHAT_WIDTH);
   const [initialSelection] = useState(readModelSelection);
   const {draft='',history=INITIAL_DATA.chats,current=null,selection=initialSelection,mode='chat',policy=0,reference=''} =
     useSyncExternalStore(subscribeChat, readChat);
@@ -96,13 +100,29 @@ export default function ChatSidebar({open,onClose}) {
       setPanel(previous=>previous===name?'':name);
     }};
   }
+  function saveThread(item, change = {}){
+    updateChat({history:[item,...history.filter(row=>row.id!==item.id)],current:item,...change});
+  }
+  function createWorkspaceItem(collection,item){
+    const key='personalized-home-2-0-ai-workspace-demo-v1';
+    const data=readWorkspaceData();
+    data[collection].unshift(item);
+    const newValue=JSON.stringify(data);
+    localStorage.setItem(key,newValue);
+    // Other windows receive this automatically. Notify the workspace in this window too.
+    window.dispatchEvent(new StorageEvent('storage',{key,newValue}));
+  }
+  const messages=current && (current.messages ?? initialConversationMessages(current));
   function submit(e){
     e.preventDefault();
     if(!draft.trim()) return;
-    const item={title:draft.trim(),date:'刚刚',id:crypto.randomUUID(),description:'已收到你的问题。这里是演示对话。',reference};
-    updateChat({history:[item,...history],current:item,draft:'',reference:''});setPanel('');
+    const query=draft.trim();
+    const thread=current ?? {id:crypto.randomUUID(),title:query,type:mode==='local'?'local':'cloud'};
+    const exchange=makeConversationExchange({query,reference,mode:mode==='chat'?'对话':'任务'},crypto.randomUUID());
+    saveThread({...thread,date:'刚刚',messages:[...(messages ?? []),...exchange]},{draft:'',reference:''});
+    setPanel('');
   }
-  const limit=value=>setWidth(Math.min(600,Math.max(300,value)));
+  const limit=value=>setWidth(Math.min(600,Math.max(MIN_CHAT_WIDTH,value)));
   function panelData(){
     if(panel==='历史'||panel==='搜索') return {kind:'chatHistory',search:panel==='搜索',rows:history.map(({title,date})=>({title,date}))};
     if(panel==='切换模型') return {kind:'model',selection};
@@ -119,7 +139,13 @@ export default function ChatSidebar({open,onClose}) {
   }
   const marker=useRef(null);
   const [host,setHost]=useState(null);
-  useChatMaterial(composer,host,open);
+  const [theme,setTheme]=useState(document.documentElement.dataset.mode);
+  useLayoutEffect(()=>{
+    const observer=new MutationObserver(()=>setTheme(document.documentElement.dataset.mode));
+    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-mode']});
+    return ()=>observer.disconnect();
+  },[]);
+  useChatMaterial(composer,host,open && !covered);
   useLayoutEffect(()=>{
     if(detachedChat){setHost(marker.current.closest('.chat-window'));return;}
     const locate=()=>setHost((document.documentElement.dataset.sideBySide==='true' && marker.current.closest('.vertical-workarea')) || marker.current.closest('.browser-content-row'));
@@ -135,7 +161,7 @@ export default function ChatSidebar({open,onClose}) {
     <aside className="chat-side" data-tauri-drag-region data-open={open} aria-hidden={!open} inert={!open} aria-label="Chat 侧栏" data-detached={detachedChat} style={{'--chat-width':width+'px'}}
     onKeyDown={e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!e.nativeEvent.isComposing){e.stopPropagation();if(category){setCategory('');input.current?.focus()}else if(panel)setPanel('');else onClose()}}}>
     <div className="chat-inner" data-tauri-drag-region>
-    {!detachedChat && <div className="chat-resize" role="separator" aria-label="调整 Chat 侧栏宽度" aria-orientation="vertical" tabIndex={0} aria-valuenow={width} aria-valuemin={300} aria-valuemax={600}
+    {!detachedChat && <div className="chat-resize" role="separator" aria-label="调整 Chat 侧栏宽度" aria-orientation="vertical" tabIndex={0} aria-valuenow={width} aria-valuemin={MIN_CHAT_WIDTH} aria-valuemax={600}
       onPointerDown={e=>{resize.current={x:e.clientX,width:e.currentTarget.parentElement.offsetWidth};e.currentTarget.setPointerCapture(e.pointerId)}}
       onLostPointerCapture={()=>resize.current=null}
       onPointerMove={e=>{if(resize.current)limit(resize.current.width+resize.current.x-e.clientX)}}
@@ -146,15 +172,20 @@ export default function ChatSidebar({open,onClose}) {
       <button title="对话目录与搜索" aria-pressed={panel==='搜索'} {...trigger('搜索')}><ComposerModeIcon name="icon-sousuo"/></button>
       <button title={detachedChat?'停靠':'弹出独立窗口'} onClick={detachedChat?dockChat:detachChat}>{detachedChat?<DockedIcon/>:<ComposerModeIcon name="icon-xuanfu"/>}</button>
     </header>
-    {!current && panel!=='搜索' && panel!=='历史' && <span className="chat-empty-logo" aria-hidden="true"/>}
-    <div className="chat-scroll" data-tauri-drag-region>
-      {current&&<article><strong>{current.reference}</strong><p>{current.title}</p>{current.description}</article>}
+    <div className={current ? "chat-scroll chat-thread personalized-home" : "chat-scroll"} data-theme={theme} data-tauri-drag-region>
+      {!current && panel!=='搜索' && panel!=='历史' && <span className="chat-empty-logo" aria-hidden="true"/>}
+      {current&&<ConversationSession key={current.id} conversation={current} active={open}
+        onCreate={createWorkspaceItem} sidebar={{
+          messages,
+          onChange:next=>saveThread({...current,messages:next}),
+          onBranch:branch=>saveThread({...current,id:crypto.randomUUID(),title:current.title+' · 分支',date:'刚刚',messages:branch})
+        }}/>}
     </div>
     {open && panel && <ChatPopover key={panel} anchor={anchor.current} data={panelData()} onAction={select} onClose={closePanel}/>}
-    <form ref={composer} onSubmit={submit}>
+    <form className="chat-composer" ref={composer} onSubmit={submit}>
       <input hidden ref={fileInput} type="file" multiple onChange={filePicked}/>
       <input hidden ref={folderInput} type="file" webkitdirectory="" onChange={filePicked}/>
-      <div ref={referenceFrame} inert={!category} aria-hidden={!category} className="chat-references personalized-home" data-theme={document.documentElement.dataset.mode} data-open={Boolean(category)}>
+      <div ref={referenceFrame} inert={!category} aria-hidden={!category} className="chat-references personalized-home" data-theme={theme} data-open={Boolean(category)}>
         <div className="chat-references-body" onKeyDown={event=>{
           if(event.key==='Enter' && event.target.type==='search' && !event.nativeEvent.isComposing) event.preventDefault();
         }}>

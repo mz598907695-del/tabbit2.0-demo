@@ -61,7 +61,7 @@ function OutcomeFace({ option }) {
   );
 }
 
-export default function AgentFeedbackCard({messageId}) {
+export default function AgentFeedbackCard({messageId, sidebar, submitted, onSubmitted}) {
   const key='tabbit.demo.feedback.'+messageId;
   const [sent,setSent]=useState(()=>{
     try { return sessionStorage.getItem(key)==='submitted'; } catch { return false; }
@@ -89,9 +89,10 @@ export default function AgentFeedbackCard({messageId}) {
     try { sessionStorage.setItem(key,'submitted'); } catch { /* in-memory only */ }
     setText('');
     setSent(true);
+    onSubmitted?.();
   }
-  if(sent) return <div role="status" className={styles.thanks}>{copy.thankYou}</div>;
-  return <form className={styles.main} ref={form} onSubmit={submit} aria-label="任务反馈">
+  if(sent || submitted) return <div role="status" className={styles.thanks}>{copy.thankYou}</div>;
+  return <form className={sidebar ? styles.main+' '+styles.sidebar : styles.main} ref={form} onSubmit={submit} aria-label="任务反馈">
     <h3 className={styles.title}>{copy.title}</h3>
     <div className={styles.ratings} role="group" aria-label={copy.title}>
       {outcomeOptions.map(item=>{

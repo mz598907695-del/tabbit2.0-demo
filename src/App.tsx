@@ -343,7 +343,7 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
   // Both layouts keep the same persistent page hosts; only the browser chrome differs.
   const seedGroup = SPACE_TABS[selectedSpace].groups[activeTab];
   const savedGroup = mode === 'vertical' ? spaceTabLayouts.get(selectedSpace)?.groups[activeTab] : undefined;
-  const content = <RightPanelContext.Provider value={rightPanel}><WindowWallpaperContext.Provider value={setWindowWallpaper}><BrowserContent isNewTab={isNewTab} chat={<ChatSidebar open={chatOpen} onClose={toggleChat}/>}>
+  const content = <RightPanelContext.Provider value={rightPanel}><WindowWallpaperContext.Provider value={setWindowWallpaper}><BrowserContent isNewTab={isNewTab} chat={<ChatSidebar covered={overviewOpen} open={chatOpen} onClose={toggleChat}/>}>
     {isTabGroup(activeTab) ? (
       <section className="group-page">
         <h1><span className="collapsed-group-dot" style={{ background:savedGroup?.color ?? seedGroup?.color }}/>{savedGroup?.label ?? seedGroup?.label}</h1>

@@ -34,14 +34,14 @@
 .aiwc-small-icon>svg { width:14px; height:14px; }
 /* Keep the sidebar mounted so the same motion can run in both directions. */
 .aiw-shell {
- --aiw-nav-width:256px;
+ --aiw-nav-width:224px;
  --aiw-sidebar-motion:320ms;
  display:grid;
  grid-template-columns:0px minmax(0,1fr);
  grid-template-rows:minmax(0,1fr);
  transition:grid-template-columns var(--aiw-sidebar-motion) cubic-bezier(.2,0,0,1);
 }
-.aiw-shell[data-variant="1"] { --aiw-nav-width:var(--aiw-sidebar-width,256px); }
+.aiw-shell[data-variant="1"] { --aiw-nav-width:var(--aiw-sidebar-width,224px); }
 .aiw-shell[data-variant="3"] { --aiw-nav-width:312px; }
 .aiw-shell[data-variant="4"] { --aiw-nav-width:280px; }
 .aiw-shell[data-variant="6"] { --aiw-nav-width:88px; }

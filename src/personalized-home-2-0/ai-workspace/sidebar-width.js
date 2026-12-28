@@ -1,5 +1,5 @@
-export const SIDEBAR_WIDTH_DEFAULT = 256;
 export const SIDEBAR_WIDTH_MIN = 224;
+export const SIDEBAR_WIDTH_DEFAULT = SIDEBAR_WIDTH_MIN;
 export const SIDEBAR_WIDTH_MAX = 400;
 export const SIDEBAR_WIDTH_KEY = 'personalized-home-2-0-ai-sidebar-width';
 

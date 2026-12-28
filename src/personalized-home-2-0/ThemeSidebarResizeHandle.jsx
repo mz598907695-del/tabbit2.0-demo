@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { setNativeCursor } from '../nativeCursor';
 
 const STORAGE_KEY = 'personalized-home-2-0-theme-sidebar-width';
-const DEFAULT_WIDTH = 320;
 const MIN_WIDTH = 300;
 const MAX_WIDTH = 360;
 const MIN_CONTENT_WIDTH = 420;
@@ -15,14 +14,14 @@ export default function ThemeSidebarResizeHandle() {
   const handle = useRef(null);
   const host = useRef(null);
   const available = useRef(0);
-  const preferred = useRef(DEFAULT_WIDTH);
-  const current = useRef(DEFAULT_WIDTH);
+  const preferred = useRef(MIN_WIDTH);
+  const current = useRef(MIN_WIDTH);
   const drag = useRef(null);
-  const [width, setWidth] = useState(DEFAULT_WIDTH);
+  const [width, setWidth] = useState(MIN_WIDTH);
   const [maximum, setMaximum] = useState(MAX_WIDTH);
 
   function apply(value) {
-    const next = Math.round(Math.max(MIN_WIDTH, Math.min(widthLimit(available.current), Number(value) || DEFAULT_WIDTH)));
+    const next = Math.round(Math.max(MIN_WIDTH, Math.min(widthLimit(available.current), Number(value) || MIN_WIDTH)));
     if (host.current && host.current.style.getPropertyValue('--theme-sidebar-width') !== `${next}px`) host.current.style.setProperty('--theme-sidebar-width', `${next}px`);
     current.current = next;
     setWidth(next);
@@ -41,9 +40,9 @@ export default function ThemeSidebarResizeHandle() {
     host.current = panelHost;
     try {
       const defaultKey = `${STORAGE_KEY}-default`;
-      if (localStorage.getItem(defaultKey) !== String(DEFAULT_WIDTH)) {
-        localStorage.setItem(STORAGE_KEY, String(DEFAULT_WIDTH));
-        localStorage.setItem(defaultKey, String(DEFAULT_WIDTH));
+      if (localStorage.getItem(defaultKey) !== String(MIN_WIDTH)) {
+        localStorage.setItem(STORAGE_KEY, String(MIN_WIDTH));
+        localStorage.setItem(defaultKey, String(MIN_WIDTH));
       }
       const saved = Number(localStorage.getItem(STORAGE_KEY));
       if (Number.isFinite(saved) && saved >= MIN_WIDTH && saved <= MAX_WIDTH) preferred.current = saved;
@@ -103,7 +102,7 @@ export default function ThemeSidebarResizeHandle() {
     onPointerUp={() => finish()}
     onPointerCancel={() => finish(true)}
     onLostPointerCapture={() => finish(true)}
-    onDoubleClick={() => save(apply(DEFAULT_WIDTH))}
+    onDoubleClick={() => save(apply(MIN_WIDTH))}
     onKeyDown={event => {
       if (event.key === 'Escape' && drag.current) { event.preventDefault(); finish(true); return; }
       const step = event.shiftKey ? 32 : 8;

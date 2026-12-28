@@ -104,7 +104,7 @@ pub async fn chat_window(
 }
 
 #[tauri::command]
-pub fn chat_composer(window: WebviewWindow, layout: Option<[f64; 7]>) -> Result<(), String> {
+pub fn chat_composer(window: WebviewWindow, layout: Option<[f64; 8]>) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         unsafe extern "C" {

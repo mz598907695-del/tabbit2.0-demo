@@ -76,7 +76,7 @@ function AnswerText({ text }) {
   });
 }
 
-function ConversationSession({ conversation, active, blocked, onOverlayChange, onNew, onRename, onCreate }) {
+export function ConversationSession({ sidebar, conversation, active, blocked, onOverlayChange, onNew, onRename, onCreate }) {
   const [editing, setEditing] = useState(null);
   const [selection, setSelection] = useState(null);
   const [skill, setSkill] = useState(null);
@@ -94,11 +94,13 @@ function ConversationSession({ conversation, active, blocked, onOverlayChange, o
 
   const composerRef = useRef(null);
   const scrollRef = useRef(null);
-  const [messages, setMessages] = useState(() => readConversationMessages(conversation, browserStorage()));
+  const [pageMessages, setPageMessages] = useState(() => sidebar ? null : readConversationMessages(conversation, browserStorage()));
+  const messages = sidebar ? sidebar.messages : pageMessages;
+  const setMessages = sidebar ? update => sidebar.onChange(update(messages)) : setPageMessages;
   const sequence = useRef(0);
   const reportOverlay = useCallback(open => { if (active && !blocked) onOverlayChange?.(open); }, [active, blocked, onOverlayChange]);
 
-  useEffect(() => { writeConversationMessages(conversation.id, messages, browserStorage()); }, [conversation.id, messages]);
+  useEffect(() => { if (pageMessages) writeConversationMessages(conversation.id, pageMessages, browserStorage()); }, [conversation.id, pageMessages]);
   useLayoutEffect(() => {
     if (!active || blocked) composerRef.current?.closeOverlays();
   }, [active, blocked]);
@@ -116,14 +118,16 @@ function ConversationSession({ conversation, active, blocked, onOverlayChange, o
     if (action === 'edit') return setEditing(message.id);
     if (action === 'skill') return setSkill({title:message.text.slice(0,32), prompt:message.text, skillType:'prompt'});
     if (action === 'retry') {
-      const updated = {...message, id:crypto.randomUUID(), model:model === '重新生成' ? message.model : model};
+      const updated = {...message, feedbackSubmitted:false, id:crypto.randomUUID(), model:model === '重新生成' ? message.model : model};
       setMessages(items => items.map(item => item === message ? updated : item));
       setNotice('已重新生成示例回答');
       return;
     }
     if (action === '分支') {
       const id = crypto.randomUUID();
-      writeConversationMessages(id, messages.slice(0,index+1).map(item => ({...item,id:crypto.randomUUID()})), browserStorage());
+      const branch = messages.slice(0,index+1).map(item => ({...item,id:crypto.randomUUID()}));
+      if (sidebar) return sidebar.onBranch(branch);
+      writeConversationMessages(id, branch, browserStorage());
       onCreate('chats',{...conversation,id,title:conversation.title+' · 分支',pinned:false,date:'刚刚'});
       return;
     }
@@ -148,19 +152,28 @@ function ConversationSession({ conversation, active, blocked, onOverlayChange, o
   }
 
   return <section className="aiw-conversation" hidden={!active} inert={!active || undefined} aria-label={conversation.title}>
-    <SessionHeader chat={conversation} onRename={onRename} onNew={onNew}
+    {!sidebar && <SessionHeader chat={conversation} onRename={onRename} onNew={onNew}
       onShare={() => setSelection({action:'分享',ids:messages.map(item=>item.id)})}
-      onExit={selection ? () => setSelection(null) : null}/>
+      onExit={selection ? () => setSelection(null) : null}/>}
     <div ref={scrollRef} className="aiw-conversation-scroll" tabIndex={0} aria-label="对话记录">
       <div className="aiw-conversation-messages" role="log" aria-live={active ? 'polite' : 'off'} aria-relevant="additions">
         {messages.map((message, index) => editing === message.id && !selection ?
           <div className="aiw-conversation-edit" key={message.id} onKeyDown={event => {
-            if (event.key === 'Escape' && !event.defaultPrevented) setEditing(null);
+            if (event.key === 'Escape' && !event.defaultPrevented) { event.stopPropagation(); setEditing(null); }
           }}>
-            <Composer conversation initialQuery={message.text} onSubmit={payload => {
+            {sidebar ? <form onSubmit={event => {
+              event.preventDefault();
+              const text = event.currentTarget.elements.query.value.trim();
+              if (!text) return;
+              setMessages(items => items.map(item => item === message ? {...item,text} : item));
+              setEditing(null);
+            }}>
+              <textarea autoFocus name="query" aria-label="编辑消息" defaultValue={message.text}/>
+              <button type="submit">保存</button>
+            </form> : <Composer conversation initialQuery={message.text} onSubmit={payload => {
               setMessages(items => items.map(item => item === message ? {...item,text:payload.query} : item));
               setEditing(null);
-            }}/>
+            }}/>}
             <button type="button" onClick={() => setEditing(null)}>取消编辑</button>
           </div> :
           <article key={message.id} data-local={local} data-selecting={!!selection}
@@ -179,7 +192,9 @@ function ConversationSession({ conversation, active, blocked, onOverlayChange, o
           {!selection && <MessageActions message={message} first={index===0} local={local && conversation.date}
             onAction={(action, model) => act(message,index,action,model)}/>}
           {!selection && message.role==='assistant' && message===messages.at(-1) &&
-            <AgentFeedbackCard messageId={message.id}/>}
+            <AgentFeedbackCard sidebar={!!sidebar} messageId={message.id} submitted={message.feedbackSubmitted}
+              onSubmitted={sidebar ? () => setMessages(items => items.map(item =>
+                item === message ? {...item,feedbackSubmitted:true} : item)) : undefined}/>}
         </article>)}
       </div>
     </div>
@@ -197,10 +212,10 @@ function ConversationSession({ conversation, active, blocked, onOverlayChange, o
       <button onClick={() => setSelection(null)}>取消</button>
       <button disabled={!selection.ids.length} onClick={finishSelection}>{selection.action}</button>
     </div>}
-    <div className="aiw-conversation-footer" hidden={!!selection}>
+    {!sidebar && <><div className="aiw-conversation-footer" hidden={!!selection}>
       <Composer conversation ref={composerRef} onSubmit={sendMessage} onOverlayChange={reportOverlay}/>
     </div>
-    <div className="aiw-conversation-disclaimer">内容由 AI 生成仅供参考</div>
+    <div className="aiw-conversation-disclaimer">内容由 AI 生成仅供参考</div></>}
   </section>;
 }
 

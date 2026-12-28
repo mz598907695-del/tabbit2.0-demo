@@ -16,8 +16,9 @@ export function useChatMaterial(composer:RefObject<HTMLFormElement|null>, host:H
       const style = getComputedStyle(form);
       const scale = Number(style.getPropertyValue('--content-corner-scale')) || 1;
       const radius = parseFloat(style.borderBottomLeftRadius) / scale;
+      const top = form.querySelector('.chat-references[data-open=true]') ? parseFloat(style.borderTopLeftRadius) : radius;
       const opacity = Number(getComputedStyle(side).opacity);
-      const layout = [x,y,width,height,innerWidth,radius,opacity];
+      const layout = [x,y,width,height,innerWidth,radius,opacity,top];
       const key = layout.join(',');
       if (key === last || width < 2 * radius || !height) return;
       last = key;
@@ -26,7 +27,9 @@ export function useChatMaterial(composer:RefObject<HTMLFormElement|null>, host:H
         form.setAttribute('data-native','');
         // Reveal AppKit through the theme layer, retaining a hint of wallpaper.
         if (fill) {
-          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><rect width="100%" height="100%" rx="${radius}" fill-opacity="${opacity * .88}"/></svg>`;
+          const path = `M0 ${top} A${top} ${top} 0 0 1 ${top} 0 H${width-top} A${top} ${top} 0 0 1 ${width} ${top}
+            V${height-radius} a${radius} ${radius} 0 0 1 -${radius} ${radius} H${radius} a${radius} ${radius} 0 0 1 -${radius} -${radius} Z`;
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><path d="${path}" fill-opacity="${opacity * .88}"/></svg>`;
           fill.style.mask = `linear-gradient(black,black) exclude,url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x}px ${y}px / ${width}px ${height}px no-repeat`;
         }
       }).catch(()=>{

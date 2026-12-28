@@ -18,7 +18,7 @@
   --shortcut-radius: var(--board-square-radius);
 }
 .home-layout {
-  --theme-sidebar-width: 320px;
+  --theme-sidebar-width: 300px;
   --home-frame-top: 0px;
   position: relative;
   isolation: isolate;

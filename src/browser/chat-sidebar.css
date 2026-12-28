@@ -23,41 +23,57 @@
 .chat-side[data-detached=true] .chat-inner { padding:0 8px 8px; }
 .chat-side[data-detached=true] header { height:46px; flex:none; padding-left:80px; }
 .chat-side .chat-resize { position:absolute; left:0; top:0; bottom:0; width:7px; cursor:col-resize; touch-action:none; }
-.chat-side .chat-resize:hover { background:var(--color-fill-a3); }
 .chat-side :is(header,footer) { display:flex; align-items:center; justify-content:flex-end; }
 .chat-side :is(header,footer) button,.chat-side .chat-reference-chip { display:flex; align-items:center; justify-content:center; min-width:32px; height:32px; font:inherit; background:none; border:0; padding:0; color:inherit; cursor:pointer; border-radius:999px; }
 .chat-side :is(header,footer) button:is(:hover,[aria-pressed=true],[aria-expanded=true]) { background:var(--color-fill-a3); }
-.chat-side svg { width:16px; height:16px; }
+.chat-side :is(header,.chat-composer) svg { width:16px; height:16px; }
+.chat-scroll:has(> .chat-empty-logo) {
+  display:grid; place-items:center; padding-top:0; overflow:hidden;
+}
 .chat-empty-logo {
-  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
   width:32px; height:32px; color:var(--color-text-1); background:currentColor;
   mask:url('/personalized-home-2-0/asset/icons/tabbit-solid.svg') center / contain no-repeat;
   opacity:.09; pointer-events:none;
 }
 .chat-scroll { flex:1; padding-top:20px; overflow:auto; scrollbar-width:none; }
-.chat-scroll article { padding:8px; font-size:14px; line-height:1.6; overflow-wrap:anywhere; white-space:pre-wrap; }
-.chat-scroll article p { background:var(--color-fill-a3); padding:10px; border-radius:14px; margin-left:24px; }
-.chat-side form {
+.chat-side .chat-thread {
+  position:relative; width:100%; height:auto; min-height:0; padding:0; background:transparent; overflow:hidden;
+}
+.chat-thread .aiw-conversation { --chat-width:100%; }
+.chat-thread .aiw-conversation-scroll { margin:0; padding:0; mask-image:none; scrollbar-width:none; }
+.chat-thread .aiw-conversation-messages { padding:12px 8px; }
+.chat-thread .aiw-conversation-message { font-size:14px; line-height:22px; }
+.chat-thread .aiw-conversation-message.is-assistant .aiw-conversation-message-body :is(h1,h2,h3,h4,h5,h6) {
+  font-size:16px; line-height:24px;
+}
+.chat-thread .aiw-message-actions { flex-wrap:wrap; }
+.chat-thread :is(.aiw-message-footer,.aiw-markdown-code-actions,.aiw-text-toggle) svg { width:14px; height:14px; }
+.chat-thread .aiw-message-selection { gap:2px; box-sizing:border-box; flex-wrap:wrap; }
+.chat-thread .aiw-conversation-edit textarea {
+  width:100%; min-height:96px; padding:10px; resize:vertical; font:inherit; color:inherit;
+  background:var(--workspace-hover); border:0; border-radius:12px;
+}
+.chat-side .chat-composer {
   position:relative; isolation:isolate; border-radius:var(--content-radius);
   display:flex; flex-direction:column; min-height:120px; flex:none;
 }
-.chat-side form[data-native]::before, .chat-side form[data-native]::after { content:none; }
-.chat-side form::after {
+.chat-side .chat-composer[data-native]::before, .chat-side .chat-composer[data-native]::after { content:none; }
+.chat-side .chat-composer::after {
   content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
   box-shadow:inset 0 0 0 .5px rgb(0 0 0 / 12%);
 }
-.chat-side[data-detached=true] form { border-radius:16px; }
-.chat-side form::before {
+.chat-side[data-detached=true] .chat-composer { border-radius:16px; }
+.chat-side .chat-composer::before {
   content:""; position:absolute; inset:0; border-radius:inherit; z-index:-1; pointer-events:none;
   background:hsl(0 0% 94% / 50%); backdrop-filter:blur(16px);
 }
-[data-mode=dark] .chat-side form::after { box-shadow:inset 0 .5px rgb(255 255 255 / 20%),inset 0 -.5px rgb(255 255 255 / 8%); }
-[data-mode=dark] .chat-side form::before { background:hsl(0 0% 35% / 35%); backdrop-filter:blur(60px); }
-.chat-side textarea {
+[data-mode=dark] .chat-side .chat-composer::after { box-shadow:inset 0 .5px rgb(255 255 255 / 20%),inset 0 -.5px rgb(255 255 255 / 8%); }
+[data-mode=dark] .chat-side .chat-composer::before { background:hsl(0 0% 35% / 35%); backdrop-filter:blur(60px); }
+.chat-side .chat-composer > textarea {
   display:block; width:100%; flex:none; height:68px; resize:none; padding:6px 12px 0 10px;
   background:none; outline:none; border:0; font:14px/24px "PingFang SC",sans-serif; color:inherit;
 }
-.chat-side textarea::placeholder { color:var(--color-text-6); }
+.chat-side .chat-composer > textarea::placeholder { color:var(--color-text-6); }
 .chat-side footer { gap:4px; padding:10px; }
 .chat-side footer button:first-child { box-shadow:inset 0 0 0 .5px var(--color-border-a1); }
 .chat-side footer button:nth-child(3) { margin-left:auto; }
@@ -77,8 +93,8 @@
 }
 
 @supports (corner-shape:superellipse(1.5)) {
-  .chat-side[data-detached=true] form { border-radius:21.6px; }
-  .chat-side form,.chat-side form::before,.chat-side form::after { corner-shape:superellipse(1.5); }
+  .chat-side[data-detached=true] .chat-composer { border-radius:21.6px; }
+  .chat-side .chat-composer,.chat-side .chat-composer::before,.chat-side .chat-composer::after { corner-shape:superellipse(1.5); }
 }
 .chat-menu-fallback.personalized-home { position:fixed; z-index:3000; width:max-content; height:auto; min-height:0; background:transparent; overflow:visible; }
 .chat-menu-fallback > :is(.dropdown-panel,.dropdown-surface) { position:static; max-height:min(430px,75vh); }
@@ -87,6 +103,15 @@
   flex:none; min-height:0; height:0; opacity:0; overflow:hidden; width:100%; background:transparent;
   --composer-available-height:min(360px,max(80px,100cqh - 216px));
 }
+/* 16px search capsule radius + 8px inset. Leave the lower corners alone. */
+.chat-side .chat-composer:has(> .chat-references[data-open=true]) {
+  border-top-left-radius:24px;
+  border-top-right-radius:24px;
+  corner-top-left-shape:round;
+  corner-top-right-shape:round;
+}
+.chat-side .chat-composer:has(> .chat-references[data-open=true])::before,
+.chat-side .chat-composer:has(> .chat-references[data-open=true])::after { corner-shape:inherit; }
 .chat-side .chat-references[data-open=true] { height:var(--composer-available-height); opacity:1; }
 .chat-references .tb-context-toolbar [role=tablist] { gap:14px; }
 .chat-references .tb-context-menu-content .tb-composer-menu-row { justify-content:flex-start; }
