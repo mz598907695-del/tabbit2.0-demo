@@ -13,6 +13,8 @@
   --default-home-background: transparent;
   --surface: var(--nine-color-fill-layer-base);
   --home-card-radius: var(--nine-radius-md);
+  --board-square-radius: calc(var(--home-card-radius) * var(--content-corner-scale, 1));
+  --board-card-radius: calc(24px * var(--content-corner-scale, 1));
   /* 新鲸语 5106:51739 / 5106:49602: 悬浮容器, 90% fill + 30px background blur. */
   --floating-surface-solid: var(--nine-color-fill-layer-base);
   --floating-surface-glass: var(--nine-color-fill-floating);

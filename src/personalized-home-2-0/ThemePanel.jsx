@@ -222,6 +222,7 @@ export function ThemePanel({
   return (
     <section
       id="theme-settings-panel"
+      data-tauri-drag-region
       className="theme-panel"
       data-selected-theme={theme}
       aria-label="自定义 Tabbit"

@@ -106,6 +106,7 @@
 @supports (corner-shape:superellipse(1.5)) {
   .card,.card::after,.art { corner-shape:superellipse(1.5); }
   /* A 1.5 superellipse needs ~1.35x the radius to keep the circular diagonal inset. */
+  :global(.aiw-content .aiws-banner),
   .grid[data-skill-layout=card] .card { border-radius:21.6px; }
   .grid[data-skill-layout=card] .cover > .art { border-radius:13.5px; }
   .grid[data-skill-layout=list] .card { border-radius:16.2px; }

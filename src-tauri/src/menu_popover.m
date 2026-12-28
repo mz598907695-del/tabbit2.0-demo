@@ -63,7 +63,7 @@
         if (self.profileSize.width) return;
         self.profileSize = self.popover.contentSize;
         BOOL dark = [self.popover.appearance.name isEqualToString:NSAppearanceNameDarkAqua];
-        NSString *script = [NSString stringWithFormat:@"window.renderMenu({kind:'notifications'},%@)", dark ? @"true" : @"false"];
+        NSString *script = [NSString stringWithFormat:@"window.renderMenu({kind:'notifications',fromProfile:true},%@)", dark ? @"true" : @"false"];
         [self.content evaluateJavaScript:script completionHandler:nil];
         self.popover.contentSize = NSMakeSize(570,460);
         return;

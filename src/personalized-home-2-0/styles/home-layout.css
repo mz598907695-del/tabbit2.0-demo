@@ -13,10 +13,9 @@
   flex-direction: column;
   gap: 24px;
 }
-.home { --board-card-radius: 24px; }
-.home[data-shortcut-shape="square"] { --board-card-radius: 16px; }
 .home[data-shortcut-shape="square"] {
-  --shortcut-radius: var(--home-card-radius);
+  --board-card-radius: var(--board-square-radius);
+  --shortcut-radius: var(--board-square-radius);
 }
 .home-layout {
   --theme-sidebar-width: 320px;

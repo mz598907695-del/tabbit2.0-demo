@@ -1,34 +1,31 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  Bot, ChartCandlestick, Ellipsis, FileImage, Glasses, Globe, Hand, Languages, Lightbulb,
-  Microscope, Pin, PinOff, Plus, Presentation, ScrollText, Store, Type, X,
-} from 'lucide-react';
+import { Bot, Ellipsis, Pin, PinOff, Plus, ScrollText, Store, X } from 'lucide-react';
+import { spaceIconByName } from '../spaceIcons';
 import '../styles/dropdown.css';
 import './browser-ideas-menu.css';
 
-type MenuIcon = ComponentType<SVGProps<SVGSVGElement> & { size?: string | number }>;
-type Idea = { name:string; Icon:MenuIcon; tone:string; kind?:'script' | 'agent' };
+type Idea = { name:string; icon:string; kind?:'script' | 'agent' };
 
 const ideas: Idea[] = [
-  { name:'网页主色变主题色', Icon:Lightbulb, tone:'warm', kind:'agent' },
-  { name:'总结微信文章', Icon:Lightbulb, tone:'warm' },
-  { name:'简体中文转换', Icon:Type, tone:'orange' },
-  { name:'快速理解文章', Icon:Lightbulb, tone:'warm' },
-  { name:'热剧搜索', Icon:Lightbulb, tone:'warm' },
-  { name:'网页局部放大镜', Icon:Glasses, tone:'green', kind:'script' },
-  { name:'烟花页面特效', Icon:Lightbulb, tone:'warm', kind:'script' },
-  { name:'总结文章', Icon:Languages, tone:'rose' },
-  { name:'智能代理妙招', Icon:Hand, tone:'warm', kind:'agent' },
-  { name:'小红书生图', Icon:FileImage, tone:'blue', kind:'script' },
-  { name:'AI 卡片生成', Icon:Lightbulb, tone:'rose', kind:'agent' },
-  { name:'Tabbit 省钱助手', Icon:Store, tone:'amber', kind:'agent' },
-  { name:'美团生活助手', Icon:Lightbulb, tone:'rose', kind:'agent' },
-  { name:'生成图片', Icon:FileImage, tone:'amber', kind:'agent' },
-  { name:'金融市场分析', Icon:ChartCandlestick, tone:'brown', kind:'agent' },
-  { name:'深度研究', Icon:Microscope, tone:'blue', kind:'agent' },
-  { name:'生成网页', Icon:Globe, tone:'green', kind:'agent' },
-  { name:'生成 PPT', Icon:Presentation, tone:'amber', kind:'agent' },
+  { name:'网页主色变主题色', icon:spaceIconByName['调色板'], kind:'agent' },
+  { name:'总结微信文章', icon:spaceIconByName['书写笔记'] },
+  { name:'简体中文转换', icon:spaceIconByName['对话'] },
+  { name:'快速理解文章', icon:spaceIconByName['灯泡'] },
+  { name:'热剧搜索', icon:spaceIconByName['场记板'] },
+  { name:'网页局部放大镜', icon:spaceIconByName['靶心'], kind:'script' },
+  { name:'烟花页面特效', icon:spaceIconByName['星光魔杖'], kind:'script' },
+  { name:'总结文章', icon:spaceIconByName['清单'] },
+  { name:'智能代理妙招', icon:spaceIconByName['机器人'], kind:'agent' },
+  { name:'小红书生图', icon:spaceIconByName['图片'], kind:'script' },
+  { name:'AI 卡片生成', icon:spaceIconByName['图层'], kind:'agent' },
+  { name:'Tabbit 省钱助手', icon:spaceIconByName['金币'], kind:'agent' },
+  { name:'美团生活助手', icon:spaceIconByName['店铺'], kind:'agent' },
+  { name:'生成图片', icon:spaceIconByName['星星'], kind:'agent' },
+  { name:'金融市场分析', icon:spaceIconByName['上升趋势'], kind:'agent' },
+  { name:'深度研究', icon:spaceIconByName['大脑'], kind:'agent' },
+  { name:'生成网页', icon:spaceIconByName['地球'], kind:'agent' },
+  { name:'生成 PPT', icon:spaceIconByName['公文包'], kind:'agent' },
 ];
 
 export default function BrowserIdeasMenu({ anchor, onClose, onSkills }:{ anchor:HTMLElement; onClose:()=>void; onSkills?:(filter:"custom"|"official")=>void }) {
@@ -89,9 +86,9 @@ export default function BrowserIdeasMenu({ anchor, onClose, onSkills }:{ anchor:
       <button type="button" onClick={() => openSkills('custom')}><Plus size={14}/><span>管理及创建妙招</span></button>
     </header>
     <div className="browser-ideas-list" onScroll={()=>setMenu('')}>
-      {rows.map(({ name, Icon, tone, kind }) => <div className="browser-idea-row" key={name}>
+      {rows.map(({ name, icon, kind }) => <div className="browser-idea-row" key={name}>
         <button type="button" className="browser-idea-main" onClick={()=>setDetail(name)}>
-          <span className="browser-idea-icon" data-tone={tone}><Icon size={16}/></span>
+          <span className="browser-idea-icon"><img src={icon} alt="" draggable={false}/></span>
           <span>{name}</span>
           {kind === 'script' && <ScrollText className="browser-idea-kind" size={13}/ >}
           {kind === 'agent' && <Bot className="browser-idea-kind" size={13}/ >}

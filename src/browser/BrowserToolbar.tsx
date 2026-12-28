@@ -104,9 +104,13 @@ export default function WindowToolbar({ chatOpen,onChat,isNewTab, tabId, leading
 }
 
 export function BookmarksRow() { return (
-    <div className="bookmarks-row" data-tauri-drag-region>
-      {bookmarks.map((bookmark) => <button type="button" className="bookmark" key={bookmark.label}>
-        {bookmark.folder ? <IconFont name="wenjianjia_3"/> : <SiteFavicon site={bookmark.site ?? ""}/>}<span>{bookmark.label}</span>
-      </button>)}
+  <div className="bookmarks-bar">
+    <div className="bookmarks-clip">
+      <div className="bookmarks-row" data-tauri-drag-region>
+        {bookmarks.map((bookmark) => <button type="button" className="bookmark" key={bookmark.label}>
+          {bookmark.folder ? <IconFont name="wenjianjia_3"/> : <SiteFavicon site={bookmark.site ?? ""}/>}<span>{bookmark.label}</span>
+        </button>)}
+      </div>
     </div>
+  </div>
 ); }

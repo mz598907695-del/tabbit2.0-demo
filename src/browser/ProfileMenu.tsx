@@ -58,7 +58,7 @@ export default function ProfileMenu({ anchor, onClose, onNotifications }:{ ancho
       onClose();
     };
     const keyDown = (event:KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || notificationOpen) return;
       event.preventDefault();
       onClose();
       anchor.focus({ preventScroll:true });
@@ -69,7 +69,7 @@ export default function ProfileMenu({ anchor, onClose, onNotifications }:{ ancho
       document.removeEventListener('pointerdown', pointerDown, true);
       window.removeEventListener('keydown', keyDown, true);
     };
-  }, [anchor, onClose]);
+  }, [anchor, onClose, notificationOpen]);
 
   return createPortal(<div
     ref={menuRef}
@@ -103,6 +103,6 @@ export default function ProfileMenu({ anchor, onClose, onNotifications }:{ ancho
         <span className="profile-menu-benefit-trailing">{value && <span>{value}</span>}{chevron && <ChevronRight size={14}/>}</span>
       </button>)}
     </section>
-    {notificationOpen && notificationButtonRef.current && <WorkspaceNotificationsPopover anchor={notificationButtonRef.current} align="right" onClose={(restore:boolean) => { setNotificationOpen(false); if (restore) notificationButtonRef.current?.focus({ preventScroll:true }); }}/>} 
+    {notificationOpen && notificationButtonRef.current && <WorkspaceNotificationsPopover anchor={notificationButtonRef.current} align="right" fromProfile onClose={(restore:boolean) => { setNotificationOpen(false); if (restore) notificationButtonRef.current?.focus({ preventScroll:true }); }}/>}
   </div>, document.body);
 }

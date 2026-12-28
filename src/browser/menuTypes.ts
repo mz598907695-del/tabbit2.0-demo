@@ -20,7 +20,7 @@ export type ActionsData = {
   label:string;
   rows:{label:string; icon?:keyof typeof import('./actionIcons').actionIcons; iconName?:string; danger?:boolean; disabled?:boolean}[];
 };
-export type MenuData = import('./ChatHistoryMenu').ChatHistoryData | import("./ToolbarPanels").ToolData | {kind:'notifications';initialEntry?:string} | ActionsData | {kind:'model';selection:ModelSelection} | {kind:'chatSettings'; mode:'chat'|'cloud'|'local';policy:number} | {kind:'approval';policy:string} | ChoiceData | TabListData | { kind:'ideas'|'more'|'profile' } | {
+export type MenuData = import('./ChatHistoryMenu').ChatHistoryData | import("./ToolbarPanels").ToolData | {kind:'notifications';fromProfile?:boolean;initialEntry?:string} | ActionsData | {kind:'model';selection:ModelSelection} | {kind:'chatSettings'; mode:'chat'|'cloud'|'local';policy:number} | {kind:'approval';policy:string} | ChoiceData | TabListData | { kind:'ideas'|'more'|'profile' } | {
   kind:'space';
   plan?:string;
   mode:Mode;

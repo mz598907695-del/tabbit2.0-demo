@@ -30,7 +30,16 @@
 }
 .board-card[data-card-size='icon'] { width: 50px; height: 50px; }
 .board-card[data-card-shape='circle'] { border-radius: 50%; }
-.board-card[data-card-shape='square'] { border-radius: var(--home-card-radius); }
+.board-card[data-card-shape='square'] { border-radius: var(--board-square-radius); }
+@supports (corner-shape: superellipse(1.5)) {
+  .board-card:not([data-card-shape='circle']),
+  :is(.board-item, .board-drop-preview):is(:not(.is-shortcut), .is-expanded-shortcut),
+  .home[data-shortcut-shape='square'] :is(.board-item, .board-drop-preview).is-shortcut {
+    corner-shape: superellipse(1.5);
+  }
+  .board-card::before, .board-card::after, .board-card > .board-card-content,
+  .board-item > .shortcut { corner-shape: inherit; }
+}
 .board-card-content {
   position: relative;
   display: grid;

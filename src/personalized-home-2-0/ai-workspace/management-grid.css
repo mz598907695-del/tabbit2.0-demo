@@ -38,7 +38,6 @@
   .aiw-content :is(.aiw-management-grid article,.aiwf-card,.aiws-connector-card) { border-radius:21.6px; }
   .aiw-content .aiwf-card-preview { border-radius:13.5px; }
   .aiw-content :is(.aiwt-icon,.aiwsh-icon) { border-radius:10.8px; }
-  .aiw-content .aiws-banner { border-radius:16.2px; }
   .reflective-membership-card__body,.reflective-membership-card__rim,.reflective-membership-card__body::after { corner-shape:superellipse(1.5); }
 }
 }

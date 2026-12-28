@@ -1,0 +1,40 @@
+import { useLayoutEffect } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import { nativeMac } from '../nativeSurfaces';
+
+export function useNativeChatButton(mode: string, covered: boolean) {
+  useLayoutEffect(() => {
+    if (!nativeMac || covered) return;
+    const button = document.querySelector<HTMLButtonElement>('.address-row .chat-button');
+    const row = button?.closest('.address-row');
+    if (!button || !row) return;
+
+    let active = true;
+    let previous = '';
+    const sync = () => {
+      const { left, top, width, height } = button.getBoundingClientRect();
+      const layout = width && height ? [left, top, width, height, window.innerWidth] : null;
+      const key = JSON.stringify(layout);
+      if (key === previous) return;
+      previous = key;
+      void invoke('chat_button', { layout }).then(() => {
+        if (active) button.toggleAttribute('data-native', !!layout);
+      }).catch(() => button.removeAttribute('data-native'));
+    };
+    const size = new ResizeObserver(sync);
+    size.observe(button);
+    size.observe(row);
+    const layout = new MutationObserver(sync);
+    layout.observe(document.documentElement, { attributes:true, attributeFilter:['data-side-by-side'] });
+    window.addEventListener('resize', sync);
+    sync();
+    return () => {
+      active = false;
+      size.disconnect();
+      layout.disconnect();
+      window.removeEventListener('resize', sync);
+      button.removeAttribute('data-native');
+      void invoke('chat_button', { layout:null }).catch(() => {});
+    };
+  }, [mode, covered]);
+}

@@ -38,7 +38,7 @@ function Content({data}:{data:MenuData}) {
     case 'profile': return <ProfileMenu {...props} onNotifications={() => webkit.messageHandlers.menu.postMessage('notifications')}/>;
     case 'notifications': return <section id="aiw-notifications-dropdown" role="dialog" aria-label="通知"
       className="dropdown-surface aiw-notifications-popover">
-      <WorkspaceNotifications initialEntry={data.initialEntry}/>
+      <WorkspaceNotifications initialEntry={data.initialEntry} onBack={data.fromProfile ? () => send('escape') : undefined}/>
     </section>;
     case 'chatSettings':
     case 'approval':

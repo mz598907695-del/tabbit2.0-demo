@@ -9,11 +9,13 @@ fn main() {
         println!("cargo:rerun-if-changed=src/menu_popover.m");
         println!("cargo:rerun-if-changed=src/space_dialog.m");
         println!("cargo:rerun-if-changed=src/overview_toolbar.m");
+        println!("cargo:rerun-if-changed=src/chat_button.m");
         println!("cargo:rerun-if-changed=src/window_buttons.m");
         cc::Build::new()
             .file("src/menu_popover.m")
             .file("src/space_dialog.m")
             .file("src/overview_toolbar.m")
+            .file("src/chat_button.m")
             .file("src/window_buttons.m")
             .flag("-fobjc-arc")
             .compile("tabbit_native_controls");

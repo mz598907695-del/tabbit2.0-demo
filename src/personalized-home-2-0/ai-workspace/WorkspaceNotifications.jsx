@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Bell, CreditCard, Megaphone, MessageCircle } from 'lucide-react';
+import { Bell, ChevronLeft, CreditCard, Megaphone, MessageCircle } from 'lucide-react';
 import { NOTIFICATION_TABS } from './notification-data';
 import './workspace-notifications.css';
 
 const TAB_ICONS={all:Bell,product:Megaphone,feedback:MessageCircle,billing:CreditCard};
 
-export default function WorkspaceNotifications({ initialEntry }) {
+export default function WorkspaceNotifications({ initialEntry, onBack }) {
   const [category,setCategory]=useState(()=>NOTIFICATION_TABS.some(([id])=>id===initialEntry)?initialEntry:'all');
   const tabs = useRef(null);
   useLayoutEffect(() => {
@@ -16,7 +16,7 @@ export default function WorkspaceNotifications({ initialEntry }) {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (!['Tab','ArrowRight','ArrowLeft','Home','End'].includes(event.key)) return;
       panel.dataset.keyboard = 'true';
-      if (list.contains(event.target)) return;
+      if (list.contains(event.target) || (event.key==='Tab' && panel.querySelector('.aiwn-back'))) return;
       event.preventDefault();
       const selected = list.querySelector('[aria-selected="true"]');
       selected?.focus({preventScroll:true});
@@ -38,6 +38,7 @@ export default function WorkspaceNotifications({ initialEntry }) {
   }
   return <>
     <header className="aiwn-toolbar">
+      {onBack && <button type="button" className="aiwn-back" aria-label="返回个人资料" onClick={onBack}><ChevronLeft size={18}/></button>}
       <h2>通知</h2>
       <div ref={tabs} className="aiwn-tabs" role="tablist" aria-label="通知分类">
         {NOTIFICATION_TABS.map(([id,label])=>{const Icon=TAB_ICONS[id];return <button key={id} id={`aiwn-tab-${id}`} role="tab" aria-selected={category===id} aria-controls="aiwn-panel" tabIndex={category===id?0:-1} onClick={()=>setCategory(id)} onKeyDown={event=>move(event,event.currentTarget)}><Icon size={18} aria-hidden="true"/><span>{label}</span></button>;})}

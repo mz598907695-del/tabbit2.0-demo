@@ -8,7 +8,7 @@ const PANEL_HEIGHT = 460;
 const GAP = 8;
 const EDGE = 12;
 
-export default function WorkspaceNotificationsPopover({ anchor, align = 'left', initialEntry, onClose }) {
+export default function WorkspaceNotificationsPopover({ anchor, align = 'left', initialEntry, fromProfile, onClose }) {
   const panelRef = useRef(null);
   const [geometry, setGeometry] = useState(null);
   const position = useCallback(() => {
@@ -83,6 +83,6 @@ export default function WorkspaceNotificationsPopover({ anchor, align = 'left', 
 
   return createPortal(<section ref={panelRef} id="aiw-notifications-dropdown" popover="manual" role="dialog" aria-label="通知" className="dropdown-surface aiw-notifications-popover" data-placement={geometry?.side}
     style={geometry ? { left:geometry.left, top:geometry.top, width:geometry.width, height:geometry.height } : { visibility:'hidden' }}>
-    <WorkspaceNotifications initialEntry={initialEntry}/>
+    <WorkspaceNotifications initialEntry={initialEntry} onBack={fromProfile ? () => onClose(true) : undefined}/>
   </section>, getHomeRoot());
 }

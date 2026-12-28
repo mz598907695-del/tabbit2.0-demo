@@ -130,15 +130,15 @@ export default function ChatSidebar({open,onClose}) {
     return ()=>observer.disconnect();
   },[]);
   return <><span hidden ref={marker}/>{host && createPortal(
-    <aside className="chat-side" data-open={open} aria-hidden={!open} inert={!open} aria-label="Chat 侧栏" data-floating={floating} style={{'--chat-width':width+'px'}}
+    <aside className="chat-side" data-tauri-drag-region data-open={open} aria-hidden={!open} inert={!open} aria-label="Chat 侧栏" data-floating={floating} style={{'--chat-width':width+'px'}}
     onKeyDown={e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!e.nativeEvent.isComposing){e.stopPropagation();if(category){setCategory('');input.current?.focus()}else if(panel)setPanel('');else onClose()}}}>
-    <div className="chat-inner">
+    <div className="chat-inner" data-tauri-drag-region>
     <div className="chat-resize" role="separator" aria-label="调整 Chat 侧栏宽度" aria-orientation="vertical" tabIndex={0} aria-valuenow={width} aria-valuemin={300} aria-valuemax={600}
       onPointerDown={e=>{resize.current={x:e.clientX,width:e.currentTarget.parentElement.offsetWidth};e.currentTarget.setPointerCapture(e.pointerId)}}
       onLostPointerCapture={()=>resize.current=null}
       onPointerMove={e=>{if(resize.current)limit(resize.current.width+resize.current.x-e.clientX)}}
       onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight')limit(width+(e.key==='ArrowLeft'?12:-12))}}/>
-    <header>
+    <header data-tauri-drag-region>
       {current&&<button title="新对话" onClick={()=>{setCurrent(null);setPanel('')}}><ComposerModeIcon name="newChat"/></button>}
       <button title="历史对话" aria-pressed={panel==='历史'} {...trigger('历史')}><ComposerModeIcon name="icon-shizhong_3"/></button>
       <button title="对话目录与搜索" aria-pressed={panel==='搜索'} {...trigger('搜索')}><ComposerModeIcon name="icon-sousuo"/></button>
@@ -146,7 +146,7 @@ export default function ChatSidebar({open,onClose}) {
       {floating&&<button title="关闭" onClick={onClose}><X/></button>}
     </header>
     {!current && panel!=='搜索' && panel!=='历史' && <span className="chat-empty-logo" aria-hidden="true"/>}
-    <div className="chat-scroll">
+    <div className="chat-scroll" data-tauri-drag-region>
       {current&&<article><strong>{current.reference}</strong><p>{current.title}</p>{current.description}</article>}
     </div>
     {open && panel && <ChatPopover key={panel} anchor={anchor.current} data={panelData()} onAction={select} onClose={closePanel}/>}

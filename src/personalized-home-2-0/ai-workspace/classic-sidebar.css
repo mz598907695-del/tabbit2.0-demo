@@ -180,7 +180,12 @@
 .aiwn-variant-1 .aiwc-menu-pin:is(:hover,:focus-visible,[data-pinned]) { color:var(--nine-color-text-title); background:var(--nine-color-fill-layer-strong); }
 .aiwn-variant-1 .aiwc-menu-pin > .iconfont { width:16px; height:16px; font-size:16px; line-height:16px; }
 
-/* Right-opening navigation menus align their first row with the trigger row. */
+@supports (corner-shape:superellipse(1.5)) {
+  .aiwn-variant-1 :is(.aiwc-nav-item,.aiwc-history-row,.aiwc-history-item,.aiwc-history-selection:has(:focus-visible)) {
+    border-radius:14.85px;
+    corner-shape:superellipse(1.5);
+  }
+}
 
 .aiw-sidebar-resizer { position:absolute; z-index:30; top:0; bottom:0; left:calc(var(--aiw-sidebar-width,256px) - 4px); width:8px; cursor:col-resize; touch-action:none; outline:none; }
 .aiw-sidebar-resizer::after { content:""; position:absolute; top:0; bottom:0; left:3.75px; width:0.5px; background:linear-gradient(to bottom, transparent 0%, var(--nine-color-text-disabled) 20%, var(--nine-color-text-disabled) 80%, transparent 100%); opacity:0; }

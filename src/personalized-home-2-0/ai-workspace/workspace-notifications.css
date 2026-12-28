@@ -25,9 +25,24 @@
   gap:12px;
   padding:12px;
 }
+.aiwn-back {
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:32px;
+  height:32px;
+  margin-right:-8px;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  color:inherit;
+  background:transparent;
+  cursor:pointer;
+}
+.aiwn-back:hover { background:var(--nine-color-fill-layer-strong); }
 .aiwn-toolbar h2 {
   flex:none;
-  margin:0;
+  margin:0 auto 0 0;
   color:var(--nine-color-text-title);
   font-size:var(--nine-font-size-16);
   font-weight:500;
@@ -63,7 +78,7 @@
 .aiw-notifications-popover:not([data-keyboard]) .aiwn-tabs button:focus { outline:none; }
 .aiw-notifications-popover[data-keyboard] :is(button,[tabindex]):focus { outline:2px solid var(--nine-color-text-title); outline-offset:2px; }
 @container notification-panel (max-width:480px) {
-  .aiwn-toolbar { align-items:flex-start; flex-direction:column; }
+  .aiwn-toolbar { flex-wrap:wrap; }
   .aiwn-tabs { width:100%; justify-content:space-between; gap:0; }
   .aiwn-tabs button { gap:4px; padding-inline:6px; font-size:var(--nine-font-size-12); }
   .aiwn-tabs button svg { width:16px; height:16px; }

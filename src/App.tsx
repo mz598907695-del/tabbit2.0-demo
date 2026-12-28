@@ -9,6 +9,7 @@ import GlassControls from './GlassControls';
 import VerticalSidebarResizeHandle from './VerticalSidebarResizeHandle';
 import { childId, closeSpaceWindows, focusSpace, listenForSpaces, requestSpace, shareSpaces, type SpaceSnapshot } from './browser/spaceWindows';
 import SpaceOverview from './browser/SpaceOverview';
+import { useNativeChatButton } from './browser/useNativeChatButton';
 import { spaceShortcut } from './browser/spaceShortcuts';
 import VerticalSpaceSwipe from './VerticalSpaceSwipe';
 import type { SpaceAppearance } from './SpaceIcon';
@@ -173,6 +174,7 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
     setDeleteSpaceId(null);
   };
   const [mode, setMode] = useState<Mode>(initialSpace?.mode ?? "vertical");
+  useNativeChatButton(mode, overviewOpen);
   const [verticalCollapsed, setVerticalCollapsed] = useState(false);
   const [activeTabs, setActiveTabs] = usePlanState<Record<number, string>>(plan, () => initialSpace?.activeTabs ?? {});
   const activeTab = activeTabs[selectedSpace] ?? initialSpaceTab(selectedSpace);

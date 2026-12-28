@@ -132,7 +132,7 @@
   .aiws-cards.is-list .aiws-card-actions { grid-column:3; grid-row:1 / 3; }
 }
 
-.aiws-banner { width:100%; margin-bottom:32px; border-radius:12px; overflow:hidden; }
+.aiws-banner { width:100%; margin-bottom:32px; border-radius:1rem; overflow:hidden; }
 .aiws-banner > img { display:block; width:100%; height:auto; }
 .aiws-module-empty { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px; border-radius:12px; background:var(--aiw-content-soft); color:var(--muted); font-size:13px; }
 @container(max-width:560px) {

@@ -35,7 +35,7 @@
 .chat-scroll article { padding:8px; font-size:14px; line-height:1.6; overflow-wrap:anywhere; white-space:pre-wrap; }
 .chat-scroll article p { background:var(--color-fill-a3); padding:10px; border-radius:14px; margin-left:24px; }
 .chat-side form {
-  position:relative; isolation:isolate; border-radius:14px 14px 12px 12px;
+  position:relative; isolation:isolate; border-radius:var(--content-radius);
   display:flex; flex-direction:column; min-height:120px; flex:none;
 }
 .chat-side form::after {
@@ -73,8 +73,6 @@
 }
 
 @supports (corner-shape:superellipse(1.5)) {
-  /* Keep the same diagonal inset as the homepage composer. */
-  .chat-side form { border-radius:18.9px 18.9px 16.2px 16.2px; }
   .chat-side[data-floating=true] form { border-radius:21.6px; }
   .chat-side form,.chat-side form::before,.chat-side form::after { corner-shape:superellipse(1.5); }
 }

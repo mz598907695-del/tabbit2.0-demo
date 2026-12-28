@@ -1,6 +1,7 @@
 :root { --app-font-family: "PingFang SC", sans-serif;
   --space-switch-duration: 400ms;
   --tab-radius: 999px;
+  --content-corner-scale: 1;
   font-family:var(--app-font-family);
   color: #17191d;
   color-scheme: light;
@@ -17,6 +18,18 @@ html[data-appearance-changing] *,
 html[data-appearance-changing] *::before,
 html[data-appearance-changing] *::after { transition: none !important; }
 :root[data-large-tab-radius="false"] { --tab-radius: 10px; }
+@supports (corner-shape:superellipse(1.5)) {
+  /* Match the visual inset of the circular fallback, including the clipping layer. */
+  :root { --content-corner-scale:1.35; }
+  .content-container, .content-viewport, .vertical-pane,
+  .vertical-tab, .vertical-group-title, .sidebar-search, .sidebar-new-tab {
+    corner-shape:superellipse(1.5);
+  }
+  :root[data-large-tab-radius="false"] :is(.vertical-tab,.vertical-group-title,.sidebar-search,.sidebar-new-tab) {
+    border-radius:calc(var(--tab-radius) * var(--content-corner-scale));
+  }
+  .vertical-tab .task-tab-motion, .vertical-tab .task-tab-motion > span { corner-shape:inherit; }
+}
 :root[data-mode="dark"] {
   color-scheme: dark;
   scrollbar-color: var(--nine-color-text-disabled) transparent;
@@ -203,7 +216,23 @@ html[data-mode="dark"] { --workspace-favicon:var(--favicon-dark, #fff); }
 .horizontal-tab.active .tab-title, .brand-group-heading.active .tab-title { font-weight: 500; color: var(--color-text-1); }
 .group-page { min-height: 0; padding: 32px; }
 .browser-content-row { position:relative; display:flex; flex-direction:row; justify-content:space-between; align-items:stretch; min-width:0; min-height:0; }
-:root[data-show-bookmarks-bar="false"] .bookmarks-row { display:none; }
+.bookmarks-bar {
+  display:grid;
+  grid-template-rows:1fr;
+  min-width:0;
+  transition:grid-template-rows 200ms cubic-bezier(.2,0,0,1), opacity 160ms ease, visibility 0s;
+}
+.bookmarks-clip { min-height:0; overflow:hidden; }
+:root[data-show-bookmarks-bar="false"] .bookmarks-bar {
+  grid-template-rows:0fr;
+  opacity:0;
+  pointer-events:none;
+  visibility:hidden;
+  transition-delay:0s,0s,200ms;
+}
+@media (prefers-reduced-motion:reduce) {
+  .bookmarks-bar { transition:none; }
+}
 /* Keep content in the flexible last row when the bookmarks row collapses. */
 .browser-content-row { grid-row:-2 / -1; }
 .browser-content-row > .content-area { flex:1; }
@@ -216,7 +245,14 @@ html[data-mode="dark"] { --workspace-favicon:var(--favicon-dark, #fff); }
 .horizontal-browser .content-area { padding:0 4px 4px; }
 .content-area.is-new-tab:has(+ .browser-theme-panel-host[data-open="true"]) { padding-right:0; }
 .mode-vertical:not(.vertical-collapsed) .content-area { padding-left:0; }
-.content-container { position:relative; isolation:isolate; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; border-radius: 8px 8px 14px 14px; background: rgb(255 255 255 / 60%); box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.12); overflow: visible; }
+.horizontal-browser {
+  --content-top-radius:calc(8px * var(--content-corner-scale));
+  --content-bottom-radius:calc(14px * var(--content-corner-scale));
+  --content-radius:var(--content-top-radius) var(--content-top-radius) var(--content-bottom-radius) var(--content-bottom-radius);
+}
+.mode-vertical { --content-radius:calc(12px * var(--content-corner-scale)); }
+.content-container { position:relative; isolation:isolate; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0;
+  border-radius:var(--content-radius); background: rgb(255 255 255 / 60%); box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.12); overflow: visible; }
 .content-viewport { position:relative; isolation:isolate; display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; overflow:hidden; border-radius:inherit; }
 /* The window wallpaper already owns the full-frame blur. A second backdrop
    sample here repaints most of the same video frame without changing the
@@ -287,6 +323,9 @@ html[data-mode="dark"] { --workspace-favicon:var(--favicon-dark, #fff); }
 .toolbar-avatar { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
 .chat-button { height: var(--toolbar-control-height); display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 10px; border-radius: 10px; background: var(--color-fill-a3); color: var(--nine-color-text-title); font-size: 12px; line-height: 16px; font-weight: 500; cursor: pointer; }
 .chat-button-icon { width:16px; height:16px; flex:0 0 16px; background:currentColor; -webkit-mask:url('./assets/new-tab.svg') center / contain no-repeat; mask:url('./assets/new-tab.svg') center / contain no-repeat; }
+.chat-button[data-native] { background: transparent; }
+.chat-button[data-native] > span { opacity: 0; }
+.chat-button[data-native]:active { background:var(--color-border-a2); }
 .chat-button { transition: background-color 100ms ease 100ms; }
 .chat-button:hover { background: var(--color-border-a2); }
 .address-row .nav-actions button, .address-row .address-field-actions button, .address-row .toolbar-icon-button, .address-row .chat-button { border-radius: 999px; }
@@ -382,7 +421,6 @@ html[data-mode="dark"] { --workspace-favicon:var(--favicon-dark, #fff); }
 .mode-vertical.vertical-collapsed .vertical-browser .bookmarks-row { padding-left:6px; }
 /* The page clips its own contents; let its outer shadow extend over the frame. */
 .mode-vertical .vertical-browser { grid-template-rows:auto minmax(0,1fr); overflow:visible; background:transparent; border-radius:0; box-shadow:none; }
-.mode-vertical .vertical-browser .content-container { border-radius:12px; }
 .mode-vertical.vertical-collapsed .vertical-topbar .address-row { padding-left:110px; }
 .mode-vertical .space-menu { left:148px; top:44px; }
 
@@ -500,7 +538,8 @@ html[data-mode="dark"] { --workspace-favicon:var(--favicon-dark, #fff); }
   /* Both macOS backplates use an 18px corner. Each inset shares its centre. */
   --pane-gap:4px;
   --toolbar-inset:6px;
-  --pane-radius:calc(18px - var(--pane-gap));
+  --content-radius:var(--pane-radius);
+  --pane-radius:calc((18px - var(--pane-gap)) * var(--content-corner-scale));
   & .browser-window { grid-template-rows:calc(30px + var(--pane-gap) + 2 * var(--toolbar-inset)) minmax(0,1fr); }
   & :is(.sidebar-search-area, .group-list) { padding-inline:var(--pane-gap); }
   & .vertical-tabs-region > .sidebar-new-tab { margin-inline:var(--pane-gap); }
@@ -542,7 +581,8 @@ html[data-mode="dark"] { --workspace-favicon:var(--favicon-dark, #fff); }
   &.has-new-tab .vertical-pane:has(~ .browser-theme-panel-host[data-open="true"]) { margin-right:0; }
   & .vertical-browser-container { flex:1; height:auto; }
   & .vertical-topbar .address-row { padding:var(--toolbar-inset); }
-  & .vertical-topbar::after {
+  & .vertical-topbar::after,
+  & .vertical-browser .bookmarks-row::after {
     content:"";
     display:block;
     height:1px;
@@ -561,7 +601,8 @@ html[data-mode="dark"] { --workspace-favicon:var(--favicon-dark, #fff); }
     max-width:calc(var(--vertical-sidebar-width, 256px) - 118px);
   }
   & .vertical-topbar-controls .space-container { min-width:0; flex-shrink:1; }
-  & .vertical-browser .bookmarks-row { padding:var(--toolbar-inset); }
+  & .vertical-browser .bookmarks-row { position:relative; padding:var(--toolbar-inset); }
+  & .vertical-browser .bookmarks-row::after { position:absolute; inset:auto 0 0; margin-top:0; }
   & .vertical-browser .content-area { padding:0; }
   & .vertical-browser .content-container { border-radius:0; background:transparent; box-shadow:none; }
   & .vertical-browser .content-viewport { border-radius:0 0 var(--pane-radius) var(--pane-radius); }

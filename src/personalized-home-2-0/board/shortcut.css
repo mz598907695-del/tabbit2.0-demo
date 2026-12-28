@@ -22,10 +22,12 @@
   --shortcut-artwork-square-radius: calc(16px - var(--shortcut-artwork-inset));
 }
 .shortcut-icon[data-shortcut-shape="square"] > .board-card-content > .shortcut-icon-artwork {
-  border-radius: var(--shortcut-artwork-square-radius);
+  border-radius: calc(var(--shortcut-artwork-square-radius) * var(--content-corner-scale, 1));
+  corner-shape: inherit;
 }
 .shortcut-icon > .board-card-content > .shortcut-icon-artwork > img {
   border-radius: inherit;
+  corner-shape: inherit;
 }
 :scope[data-theme="dark"] .shortcut-icon:is([data-brand="dji"], [data-brand="openai"]) img {
   filter: brightness(0) invert(0.95);
