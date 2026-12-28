@@ -1,3 +1,4 @@
+mod chat_window;
 mod space_windows;
 
 #[tauri::command]
@@ -373,12 +374,22 @@ fn initialize_backplate(window: &tauri::WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![align_window_buttons, chat_button, space_windows::open_space_window, space_windows::close_space_windows, space_dialog, menu_popover, context_menu, overview_toolbar, update_glass, set_window_appearance, page_switch_haptic, record_swipe_trace, set_app_icon, audio_visualizer::audio_visualizer_start, audio_visualizer::audio_visualizer_sample, audio_visualizer::audio_visualizer_stop, audio_visualizer::audio_visualizer_output])
+        .invoke_handler(tauri::generate_handler![align_window_buttons, chat_button, chat_window::chat_window, chat_window::chat_composer, space_windows::open_space_window, space_windows::close_space_windows, space_dialog, menu_popover, context_menu, overview_toolbar, update_glass, set_window_appearance, page_switch_haptic, record_swipe_trace, set_app_icon, audio_visualizer::audio_visualizer_start, audio_visualizer::audio_visualizer_sample, audio_visualizer::audio_visualizer_stop, audio_visualizer::audio_visualizer_output])
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .on_window_event(|window, event| {
             use tauri::{Manager, WindowEvent};
+            if matches!(event, WindowEvent::Destroyed) {
+                let app = window.app_handle();
+                if let Some(owner) = window.label().strip_prefix("chat-") {
+                    if let Some(parent) = app.get_webview_window(owner) {
+                        let _ = parent.eval("window.dispatchEvent(new Event('tabbit-chat-closed'))");
+                    }
+                } else if let Some(child) = app.get_webview_window(&format!("chat-{}", window.label())) {
+                    let _ = child.destroy();
+                }
+            }
             // The primary webview coordinates tasks as long as any space is open.
             match event {
                 WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {

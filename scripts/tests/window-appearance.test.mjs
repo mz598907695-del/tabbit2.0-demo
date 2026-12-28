@@ -151,9 +151,48 @@ test('fresh packages start in dark gray with the widget board hidden',()=>{
   const captured=JSON.parse(JSON.parse(readFileSync(resolve('src/demo-defaults.json'),'utf8')).storage['personalized-home-2-0-preferences']);
   assert.equal(load(resolve('src/themeSelection.ts')).resolveThemeSource(preferences.theme,preferences.themeSource),'color');
   assert.equal(preferences.shortcuts,false);
+  assert.equal(preferences.sideBySide,true);
+  assert.equal(JSON.parse(store.getItem('tabbit-window-fill-controls-v2:0')).opacity,0);
   assert.equal(preferences.theme,'dark');
   assert.equal(preferences.theme,captured.theme);
   assert.equal(preferences.appearance,captured.appearance);
+});
+
+test('launch preset covers both plans once, keeping unrelated preferences and later edits',()=>{
+  const key='personalized-home-2-0-preferences';
+  const fill='tabbit-window-fill-controls-v2:';
+  const store=storage({
+    [key]:JSON.stringify({sideBySide:false,shortcuts:true,theme:'old-wallpaper',themeSource:'gallery'}),
+    'tabbit-agent-demo-plan':'2',
+    'tabbit-first-space-preset-version':'1',
+    'tabbit-demo-defaults-version':'previous',
+    'tabbit-glass-theme-source:plan2-0':'gallery',
+    'tabbit-color-window-appearance-v1:plan2-0':'light',
+    'tabbit-glass-space:0':'{"color":"#47b2ff"}',
+    [fill+'plan2-0']:JSON.stringify({opacity:80,wallpaperOpacity:46,strength:72}),
+    [fill+'1']:'{"opacity":55}',
+  });
+  const initialize=modules()(resolve('src/demoDefaults.ts')).initializeDemoDefaults;
+  initialize(store,true);
+  const prefs=JSON.parse(store.getItem(key));
+  assert.equal(prefs.sideBySide,true);
+  assert.equal(prefs.shortcuts,true);
+  assert.equal(prefs.themeSource,'color');
+  assert.equal(prefs.appearance,'light');
+  for(const id of ['0','plan2-0']) {
+    assert.equal(store.getItem('tabbit-glass-theme-source:'+id),'color');
+    assert.equal(JSON.parse(store.getItem('tabbit-glass-space:'+id)).color,'#f2f7ff');
+    assert.equal(JSON.parse(store.getItem(fill+id)).opacity,0);
+  }
+  assert.deepEqual(JSON.parse(store.getItem(fill+'plan2-0')),{opacity:0,wallpaperOpacity:46,strength:72});
+  assert.equal(store.getItem(fill+'1'),'{"opacity":55}');
+  store.setItem(key,JSON.stringify({...prefs,sideBySide:false}));
+  store.setItem(fill+'0','{"opacity":35}');
+  store.setItem('tabbit-glass-theme-source:0','gallery');
+  initialize(store,true);
+  assert.equal(JSON.parse(store.getItem(key)).sideBySide,false);
+  assert.equal(store.getItem(fill+'0'),'{"opacity":35}');
+  assert.equal(store.getItem('tabbit-glass-theme-source:0'),'gallery');
 });
 
 test('packaged initialization preserves an existing explicit appearance',()=>{

@@ -243,7 +243,8 @@ html[data-mode="dark"] { --workspace-favicon:var(--favicon-dark, #fff); }
 .browser-content-row:not(.is-new-tab) > .browser-theme-panel-host { display:none; }
 .content-area { display: flex; min-width: 0; min-height: 0; padding: 0 6px 6px; }
 .horizontal-browser .content-area { padding:0 4px 4px; }
-.content-area.is-new-tab:has(+ .browser-theme-panel-host[data-open="true"]) { padding-right:0; }
+.content-area.is-new-tab:has(~ .browser-theme-panel-host[data-open="true"]),
+.content-area:has(~ .chat-side[data-open="true"]) { padding-right:0; }
 .mode-vertical:not(.vertical-collapsed) .content-area { padding-left:0; }
 .horizontal-browser {
   --content-top-radius:calc(8px * var(--content-corner-scale));

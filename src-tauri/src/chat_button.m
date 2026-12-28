@@ -39,6 +39,15 @@
 }
 @end
 
+static NSRect chatFrame(NSView *owner, const double *layout) {
+    CGFloat scale = NSWidth(owner.bounds) / layout[4];
+    CGFloat height = layout[3] * scale;
+    CGFloat top = layout[1] * scale;
+    NSRect rect = NSMakeRect(layout[0] * scale, owner.flipped ? top : NSHeight(owner.bounds) - top - height,
+                             layout[2] * scale, height);
+    return [owner convertRect:rect toView:owner.superview];
+}
+
 void tabbit_chat_button(void *pointer, const double *layout, const unsigned char *svg, size_t length) {
     static char key;
     NSView *owner = (__bridge NSView *)pointer;
@@ -49,12 +58,7 @@ void tabbit_chat_button(void *pointer, const double *layout, const unsigned char
         return;
     }
 
-    CGFloat scale = NSWidth(owner.bounds) / layout[4];
-    CGFloat height = layout[3] * scale;
-    CGFloat top = layout[1] * scale;
-    NSRect rect = NSMakeRect(layout[0] * scale, owner.flipped ? top : NSHeight(owner.bounds) - top - height,
-                             layout[2] * scale, height);
-    rect = [owner convertRect:rect toView:owner.superview];
+    NSRect rect = chatFrame(owner, layout);
     if (!surface) {
         surface = [[TBChatSurface alloc] initWithFrame:rect];
         NSImage *image = [[NSImage alloc] initWithData:[NSData dataWithBytes:svg length:length]];
@@ -64,6 +68,8 @@ void tabbit_chat_button(void *pointer, const double *layout, const unsigned char
         objc_setAssociatedObject(owner, &key, surface, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [owner.superview addSubview:surface positioned:NSWindowAbove relativeTo:owner];
     }
+    CGFloat scale = NSWidth(owner.bounds) / layout[4];
+    CGFloat height = NSHeight(rect);
     surface.frame = rect;
     surface.label.imagePosition = layout[2] <= layout[3] ? NSImageOnly : NSImageLeading;
     surface.label.image.size = NSMakeSize(16 * scale, 16 * scale);
@@ -73,4 +79,40 @@ void tabbit_chat_button(void *pointer, const double *layout, const unsigned char
     } else {
         surface.material.layer.cornerRadius = height / 2;
     }
+}
+
+// Place only the composer material below the transparent WKWebView. The text,
+// caret, controls and expandable reference picker stay in the same web form.
+void tabbit_chat_composer(void *pointer, const double *layout) {
+    static char key;
+    NSView *owner = (__bridge NSView *)pointer;
+    NSView *material = objc_getAssociatedObject(owner, &key);
+    if (!layout || !owner.superview) {
+        [material removeFromSuperview];
+        objc_setAssociatedObject(owner, &key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    NSRect rect = chatFrame(owner, layout);
+    if (!material) {
+        if (@available(macOS 26.0, *)) {
+            material = [[NSGlassEffectView alloc] initWithFrame:rect];
+        } else {
+            NSVisualEffectView *effect = [[NSVisualEffectView alloc] initWithFrame:rect];
+            effect.material = NSVisualEffectMaterialPopover;
+            effect.blendingMode = NSVisualEffectBlendingModeWithinWindow;
+            effect.wantsLayer = YES;
+            effect.layer.masksToBounds = YES;
+            material = effect;
+        }
+        objc_setAssociatedObject(owner, &key, material, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [owner.superview addSubview:material positioned:NSWindowBelow relativeTo:owner];
+    }
+    material.frame = rect;
+    CGFloat radius = layout[5] * NSWidth(owner.bounds) / layout[4];
+    if (@available(macOS 26.0, *)) {
+        ((NSGlassEffectView *)material).cornerRadius = radius;
+    } else {
+        material.layer.cornerRadius = radius;
+    }
+    material.alphaValue = layout[6];
 }

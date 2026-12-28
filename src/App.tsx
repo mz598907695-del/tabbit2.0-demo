@@ -18,12 +18,13 @@ import SpaceDialog from './SpaceDialog';
 import { randomSpaceIcons, spaceIconByName } from './spaceIcons';
 import { spaceColors } from './spaceColors';
 import { readSpaceAppearance, saveColorAppearance } from './personalized-home-2-0/themes/space-appearance-values';
-import WallpaperMedia from './personalized-home-2-0/themes/WallpaperMedia';
-import { WindowWallpaperContext, getWallpaperLayers, type WindowWallpaperState } from './windowWallpaper';
+import WindowBackground from './WindowBackground';
+import { WindowWallpaperContext, type WindowWallpaperState } from './windowWallpaper';
 import { SpaceContext, defaultSpaceAppearances } from './browser/SpaceContext';
 import { OrganizeTabsMark, VerticalToggleIcon } from './browser/BrowserIcons';
 import {RightPanelContext, type RightPanel} from './browser/RightPanelContext';
 import ChatSidebar from './browser/ChatSidebar';
+import { focusChatWindow, shareChatWallpaper } from './browser/chatWindow';
 import WindowToolbar, { BookmarksRow } from './browser/BrowserToolbar';
 import { BrowserSpaceMenu } from './browser/BrowserMenus';
 import HorizontalTabs from './browser/HorizontalTabs';
@@ -86,6 +87,7 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
     void focusSpace(id, selectedSpace);
   }, [plan, selectedSpace]);
   const [windowWallpaper, setWindowWallpaper] = useState<WindowWallpaperState>({ wallpaper:null, transition:null });
+  useLayoutEffect(() => shareChatWallpaper(windowWallpaper), [windowWallpaper]);
   const [spaceAppearances, setSpaceAppearances] = usePlanState<SpaceAppearance[]>(plan, () => initialSpace?.spaces ?? defaultSpaceAppearances.map(space => ({...space})));
   const [createSpaceOpen, setCreateSpaceOpen] = useState(false);
   const cancelCreate = useCallback(() => setCreateSpaceOpen(false), []);
@@ -180,7 +182,25 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
   const activeTab = activeTabs[selectedSpace] ?? initialSpaceTab(selectedSpace);
   const rightPanel = useState<RightPanel>(null);
   const chatOpen = rightPanel[0] === 'chat';
+  const setRightPanel = rightPanel[1];
+  useEffect(() => {
+    const detach = () => {
+      beginBrowserLayoutChange(260);
+      setRightPanel(panel => panel === 'chat' ? null : panel);
+    };
+    const dock = () => {
+      beginBrowserLayoutChange(260);
+      setRightPanel('chat');
+    };
+    window.addEventListener('tabbit-chat-detached', detach);
+    window.addEventListener('tabbit-dock-chat', dock);
+    return () => {
+      window.removeEventListener('tabbit-chat-detached', detach);
+      window.removeEventListener('tabbit-dock-chat', dock);
+    };
+  }, [setRightPanel]);
   const toggleChat = () => {
+    if (!chatOpen && focusChatWindow()) return;
     beginBrowserLayoutChange(260);
     rightPanel[1](panel => panel === 'chat' ? null : 'chat');
   };
@@ -351,16 +371,7 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
   return (
     <SpaceContext.Provider value={spaceContext}>
       <main className={`glass-surface mode-${mode} ${isNewTab ? 'has-new-tab' : ''} ${verticalCollapsed ? 'vertical-collapsed' : ''}`} data-tauri-drag-region onClick={() => setMenuOpen(false)}>
-        <div className="container-fill" aria-hidden="true">
-          <div className="window-theme-fill"/>
-          {getWallpaperLayers(windowWallpaper.wallpaper, windowWallpaper.transition).filter(layer => layer.scene.url).map(({ scene, incoming, outgoing }) => (
-            <div key={scene.id} className={`container-wallpaper-background${incoming ? ' is-incoming' : ''}${outgoing ? ' is-outgoing' : ''}`}>
-              <div className="window-wallpaper-canvas">
-                <WallpaperMedia src={scene.url} mimeType={scene.mimeType} posterUrl={scene.posterUrl} data-wallpaper-id={scene.id}/>
-              </div>
-            </div>
-          ))}
-        </div>
+        <WindowBackground {...windowWallpaper}/>
         <div className="browser-window" data-tauri-drag-region>
           {mode === 'horizontal' ? (
             <>

@@ -1,8 +1,10 @@
+import {useChatMaterial} from './useChatMaterial';
+import { detachedChat, detachChat, dockChat, showChatWindow, manageSkills, subscribeChat, readChat, updateChat } from './chatWindow';
 import {createPortal} from 'react-dom';
 import ComposerAddMenu from '../personalized-home-2-0/ComposerAddMenu';
 import ChatPopover from './ChatPopover';
 import {readModelSelection} from '../personalized-home-2-0/composer-models';
-import {useCallback, useLayoutEffect, useRef, useState} from 'react';
+import {useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {ArrowUp} from '../personalized-home-2-0/icons';
 import {Cpu, X} from 'lucide-react';
 import ComposerModeIcon from '../personalized-home-2-0/ComposerModeIcon';
@@ -42,18 +44,14 @@ function ScreenShotIcon(){return <svg
 
 export default function ChatSidebar({open,onClose}) {
   const [width,setWidth]=useState(348);
-  const [floating,setFloating]=useState(false);
+  const [initialSelection] = useState(readModelSelection);
+  const {draft='',history=INITIAL_DATA.chats,current=null,selection=initialSelection,mode='chat',policy=0,reference=''} =
+    useSyncExternalStore(subscribeChat, readChat);
   const [panel,setPanel]=useState('');
   const anchor=useRef(null);
   const closePanel=useCallback(()=>setPanel(''),[]);
   useLayoutEffect(()=>{if(!open) closePanel()},[open,closePanel]);
-  const [draft,setDraft]=useState('');
-  const [history,setHistory]=useState(INITIAL_DATA.chats);
-  const [current,setCurrent]=useState(null);
-  const [selection,setSelection]=useState(()=>readModelSelection());
   const model=selection.multiple?selection.models.length+' 个模型':selection.models[0]==='Auto'?'默认':selection.models[0];
-  const [mode,setMode]=useState('chat');
-  const [policy,setPolicy]=useState(0);
   const [category,setCategory]=useState('');
   const referenceFrame=useRef(null);
   const [retainedCategory,setRetainedCategory]=useState('');
@@ -80,7 +78,7 @@ export default function ChatSidebar({open,onClose}) {
     return ()=>window.removeEventListener('pointerdown',outside,true);
   },[category,open]);
   function addReference(label){
-    setReference(label);
+    updateChat({reference:label});
     setCategory('');
     input.current?.focus({preventScroll:true});
   }
@@ -89,7 +87,6 @@ export default function ChatSidebar({open,onClose}) {
     if(files.length) addReference(files[0].webkitRelativePath?.split('/')[0] || files.map(file=>file.name).join('、'));
     event.target.value='';
   }
-  const [reference,setReference]=useState('');
   const input=useRef(null);
   const resize=useRef(null);
   function trigger(name){
@@ -103,7 +100,7 @@ export default function ChatSidebar({open,onClose}) {
     e.preventDefault();
     if(!draft.trim()) return;
     const item={title:draft.trim(),date:'刚刚',id:crypto.randomUUID(),description:'已收到你的问题。这里是演示对话。',reference};
-    setHistory([item,...history]);setCurrent(item);setPanel('');setDraft('');setReference('');
+    updateChat({history:[item,...history],current:item,draft:'',reference:''});setPanel('');
   }
   const limit=value=>setWidth(Math.min(600,Math.max(300,value)));
   function panelData(){
@@ -112,38 +109,42 @@ export default function ChatSidebar({open,onClose}) {
     return {kind:'chatSettings',mode,policy};
   }
   function select(action){
-    if(action?.selection) setSelection(action.selection);
+    if(action?.selection) updateChat({selection:action.selection});
     if(typeof action!=='number') return;
-    if(panel==='历史'||panel==='搜索') setCurrent(history[action]);
+    if(panel==='历史'||panel==='搜索') updateChat({current:history[action]});
     else if(action===3){setCategory('skills');return}
-    else if(action>=4) setPolicy(action-4);
-    else setMode(['chat','cloud','local'][action]);
+    else if(action>=4) updateChat({policy:action-4});
+    else updateChat({mode:['chat','cloud','local'][action]});
     input.current?.focus({preventScroll:true});
   }
   const marker=useRef(null);
   const [host,setHost]=useState(null);
+  useChatMaterial(composer,host,open);
   useLayoutEffect(()=>{
+    if(detachedChat){setHost(marker.current.closest('.chat-window'));return;}
     const locate=()=>setHost((document.documentElement.dataset.sideBySide==='true' && marker.current.closest('.vertical-workarea')) || marker.current.closest('.browser-content-row'));
     locate();
     const observer=new MutationObserver(locate);
     observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-side-by-side']});
     return ()=>observer.disconnect();
   },[]);
+  useLayoutEffect(()=>{
+    if(detachedChat && host) void showChatWindow();
+  },[host]);
   return <><span hidden ref={marker}/>{host && createPortal(
-    <aside className="chat-side" data-tauri-drag-region data-open={open} aria-hidden={!open} inert={!open} aria-label="Chat 侧栏" data-floating={floating} style={{'--chat-width':width+'px'}}
+    <aside className="chat-side" data-tauri-drag-region data-open={open} aria-hidden={!open} inert={!open} aria-label="Chat 侧栏" data-detached={detachedChat} style={{'--chat-width':width+'px'}}
     onKeyDown={e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!e.nativeEvent.isComposing){e.stopPropagation();if(category){setCategory('');input.current?.focus()}else if(panel)setPanel('');else onClose()}}}>
     <div className="chat-inner" data-tauri-drag-region>
-    <div className="chat-resize" role="separator" aria-label="调整 Chat 侧栏宽度" aria-orientation="vertical" tabIndex={0} aria-valuenow={width} aria-valuemin={300} aria-valuemax={600}
+    {!detachedChat && <div className="chat-resize" role="separator" aria-label="调整 Chat 侧栏宽度" aria-orientation="vertical" tabIndex={0} aria-valuenow={width} aria-valuemin={300} aria-valuemax={600}
       onPointerDown={e=>{resize.current={x:e.clientX,width:e.currentTarget.parentElement.offsetWidth};e.currentTarget.setPointerCapture(e.pointerId)}}
       onLostPointerCapture={()=>resize.current=null}
       onPointerMove={e=>{if(resize.current)limit(resize.current.width+resize.current.x-e.clientX)}}
-      onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight')limit(width+(e.key==='ArrowLeft'?12:-12))}}/>
+      onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight')limit(width+(e.key==='ArrowLeft'?12:-12))}}/>}
     <header data-tauri-drag-region>
-      {current&&<button title="新对话" onClick={()=>{setCurrent(null);setPanel('')}}><ComposerModeIcon name="newChat"/></button>}
+      {current&&<button title="新对话" onClick={()=>{updateChat({current:null});setPanel('')}}><ComposerModeIcon name="newChat"/></button>}
       <button title="历史对话" aria-pressed={panel==='历史'} {...trigger('历史')}><ComposerModeIcon name="icon-shizhong_3"/></button>
       <button title="对话目录与搜索" aria-pressed={panel==='搜索'} {...trigger('搜索')}><ComposerModeIcon name="icon-sousuo"/></button>
-      <button title={floating?'停靠':'小窗'} aria-pressed={floating} onClick={()=>setFloating(!floating)}>{floating?<DockedIcon/>:<ComposerModeIcon name="icon-xuanfu"/>}</button>
-      {floating&&<button title="关闭" onClick={onClose}><X/></button>}
+      <button title={detachedChat?'停靠':'弹出独立窗口'} onClick={detachedChat?dockChat:detachChat}>{detachedChat?<DockedIcon/>:<ComposerModeIcon name="icon-xuanfu"/>}</button>
     </header>
     {!current && panel!=='搜索' && panel!=='历史' && <span className="chat-empty-logo" aria-hidden="true"/>}
     <div className="chat-scroll" data-tauri-drag-region>
@@ -161,16 +162,16 @@ export default function ChatSidebar({open,onClose}) {
             onReferences={items=>addReference(items.length===1?items[0].title:`${items.length} 个标签页`)}
             onFiles={()=>fileInput.current?.click()} onFolder={()=>folderInput.current?.click()}
             onSkill={item=>addReference(item.name)}
-            onManage={()=>{setCategory('');window.dispatchEvent(new CustomEvent('tabbit-open-ai-workspace',{detail:{page:'skills',filter:'custom'}}))}}/>}
+            onManage={()=>{setCategory('');manageSkills()}}/>}
         </div>
       </div>
-      {reference&&<button type="button" className="chat-reference-chip" onClick={()=>setReference('')}><span>{reference}</span><X/></button>}
-      <textarea ref={input} value={draft} onFocus={()=>setCategory('')} onChange={e=>setDraft(e.target.value)} placeholder={mode==='chat'?'在页面划词，或截图提问':mode==='cloud'?'描述你的云端任务':'描述你的本地任务'} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&!e.shiftKey)submit(e)}}/>
+      {reference&&<button type="button" className="chat-reference-chip" onClick={()=>updateChat({reference:''})}><span>{reference}</span><X/></button>}
+      <textarea ref={input} value={draft} onFocus={()=>setCategory('')} onChange={e=>updateChat({draft:e.target.value})} placeholder={mode==='chat'?'在页面划词，或截图提问':mode==='cloud'?'描述你的云端任务':'描述你的本地任务'} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&!e.shiftKey)submit(e)}}/>
       <footer>
         <button type="button" title="添加引用内容" aria-expanded={Boolean(category)} onClick={()=>{closePanel();setCategory(category?'':'all')}}><ComposerModeIcon name={category?'close':'icon-tiji'}/></button>
         <button type="button" title="输入设置" {...trigger('输入设置')}><ComposerModeIcon name="icon-kongzhi"/></button>
         <button type="button" title={'切换模型 · '+model} {...trigger('切换模型')}><Cpu/></button>
-        <button type="button" title="截图对话" onClick={()=>{setReference('页面截图（演示）');input.current.focus()}}><ScreenShotIcon/></button>
+        <button type="button" title="截图对话" onClick={()=>{updateChat({reference:'页面截图（演示）'});input.current.focus()}}><ScreenShotIcon/></button>
         <button type="submit" title="发送"><ArrowUp/></button>
       </footer>
     </form>

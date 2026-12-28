@@ -1,5 +1,6 @@
 import snapshot from './demo-defaults.json';
 import glassBaseline from './glass-space-baseline.json';
+import { FILL_CONTROLS_KEY, fillKey } from './themeFillPalette';
 import { spaceColors } from './spaceColors';
 
 type DemoStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -17,6 +18,43 @@ export function defaultSpaceGlass(spaceId:string) {
   if (spaceId === '3') return themedGlassSettings(spaceColors[7].tintColor, spaceColors[7].tint);
   const spaces:Record<string,typeof baseGlassSettings> = glassBaseline.spaces;
   return themedGlassSettings(spaces[spaceId]?.color || baseGlassSettings.color);
+}
+
+function savedObject(value:string|null) {
+  try {
+    const data = JSON.parse(value ?? '{}');
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  } catch { return {}; }
+}
+
+// Apply the launch preset once across both plans, before either window paints.
+function migrateLaunchPreset(storage:DemoStorage) {
+  const marker = 'tabbit-launch-preset-version';
+  if (storage.getItem(marker) === '1') return;
+  const preferencesKey = 'personalized-home-2-0-preferences';
+  const preferences = savedObject(storage.getItem(preferencesKey));
+  const active = storage.getItem('tabbit-agent-demo-plan') === '2' ? 'plan2-0' : '0';
+  for (const id of ['0','plan2-0']) {
+    const appearanceKey = 'tabbit-color-window-appearance-v1:' + id;
+    const appearance = storage.getItem(appearanceKey) ?? storage.getItem('tabbit-color-window-appearance-v1')
+      ?? storage.getItem('tabbit-window-appearance-v1') ?? 'dark';
+    const theme = appearance === 'light' ? 'light' : 'dark';
+    storage.setItem(appearanceKey, appearance);
+    storage.setItem('tabbit-glass-theme:' + id, theme);
+    storage.setItem('tabbit-glass-theme-source:' + id, 'color');
+    storage.setItem('tabbit-glass-space:' + id, JSON.stringify({...baseGlassSettings, tint:0}));
+    storage.setItem('tabbit-glass-tint:' + id, '0');
+    const key = fillKey(FILL_CONTROLS_KEY,id);
+    const controls = savedObject(storage.getItem(key) ?? storage.getItem(FILL_CONTROLS_KEY));
+    storage.setItem(key, JSON.stringify({...controls,opacity:0}));
+    if (id === active) {
+      storage.setItem('tabbit-window-appearance-v1', appearance);
+      storage.setItem(preferencesKey, JSON.stringify({
+        ...preferences, theme, appearance, appearanceVersion:1, themeSource:'color', sideBySide:true,
+      }));
+    }
+  }
+  storage.setItem(marker, '1');
 }
 
 export function initializeDemoDefaults(storage:DemoStorage, migrateLegacy = false) {
@@ -48,13 +86,7 @@ export function initializeDemoDefaults(storage:DemoStorage, migrateLegacy = fals
       if (legacyBlank || storage.getItem(key) === null) storage.setItem(key,value);
     }
     storage.setItem(marker,snapshot.version);
-    const firstSpacePresetVersion = 'tabbit-first-space-preset-version';
-    if (storage.getItem(firstSpacePresetVersion) !== '1') {
-      storage.setItem('tabbit-glass-space:0', JSON.stringify(baseGlassSettings));
-      storage.setItem('tabbit-glass-tint:0', String(baseGlassSettings.tint));
-      storage.setItem('tabbit-glass-enabled:0', 'true');
-      storage.setItem(firstSpacePresetVersion, '1');
-    }
+    migrateLaunchPreset(storage);
     const fourthSpacePresetVersion = 'tabbit-fourth-space-preset-version';
     if (storage.getItem(fourthSpacePresetVersion) !== '1') {
       const settings = defaultSpaceGlass('3');
