@@ -86,6 +86,7 @@ export default function WindowToolbar({ chatOpen,onChat,isNewTab, tabId, leading
         if (!(event.target as HTMLElement).closest("button")) inputRef.current?.focus();
       }}>
         <input ref={inputRef} className="address-input" aria-label="地址栏" placeholder="搜索或输入网址" value={draft?.key===addressKey ? draft.value : address}
+          onFocus={event => { if (event.currentTarget.value) event.currentTarget.select(); }}
           onChange={event=>{event.target.setCustomValidity(''); setDraft({key:addressKey,value:event.target.value});}}
           onBlur={resetAddress}
           onKeyDown={event=>{

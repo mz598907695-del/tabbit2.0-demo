@@ -50,27 +50,29 @@ export default function ReleaseGuide({page, select}) {
   }
 
   return <aside className="release-guide" aria-label="新功能引导" onKeyDown={onKeyDown}>
-    <div className="release-guide-hero">
-      <GuideArtwork ref={artwork} index={page}/>
-      <div ref={segments} className="release-guide-pages" role="group" aria-label="选择新功能">
-        {guideSlides.map((feature, index) =>
-          <button type="button" key={feature.title} aria-label={feature.title} aria-pressed={page === index}
-            onClick={() => select(index)}>
-            <span><i ref={page === index ? progress : null} style={{ transform:index < page ? 'scaleX(1)' : 'scaleX(0)' }}/></span>
-          </button>
-        )}
-      </div>
-    </div>
-    <div className="release-guide-body">
-      <div aria-live="polite" aria-atomic="true">
-        <div key={page} className="release-guide-caption">
-          <h2>{title}</h2>
-          <p>{description}</p>
+    <div className="release-guide-scroll">
+      <div className="release-guide-hero">
+        <GuideArtwork ref={artwork} index={page}/>
+        <div ref={segments} className="release-guide-pages" role="group" aria-label="选择新功能">
+          {guideSlides.map((feature, index) =>
+            <button type="button" key={feature.title} aria-label={feature.title} aria-pressed={page === index}
+              onClick={() => select(index)}>
+              <span>{page === index && <i ref={progress}/>}</span>
+            </button>
+          )}
         </div>
       </div>
-      <button type="button" className="release-guide-action" onClick={() => select(last ? null : page + 1)}>
-        {last ? '开始使用' : '下一个'}
-      </button>
+      <div className="release-guide-body">
+        <div aria-live="polite" aria-atomic="true">
+          <div key={page} className="release-guide-caption">
+            <h2>{title}</h2>
+            <p>{description}</p>
+          </div>
+        </div>
+        <button type="button" className="release-guide-action" onClick={() => select(last ? null : page + 1)}>
+          {last ? '开始使用' : '下一个'}
+        </button>
+      </div>
     </div>
   </aside>;
 }

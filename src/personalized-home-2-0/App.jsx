@@ -6,7 +6,7 @@ import AIWorkspace from './ai-workspace/AIWorkspace';
 import { getHomeRoot } from "./home-host";
 import HomeContent from './HomeContent';
 import { ComposerWeatherContext } from './ComposerWeather';
-import HomeControls, { ThemeEntry } from './HomeControls';
+import HomeControls, { HomeCornerControls, ThemeEntry } from './HomeControls';
 import { brands, initialShortcutPages, promotions } from './home-data';
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import WidgetAIChat from "./WidgetAIChat";
@@ -163,12 +163,6 @@ export function App({ hostActive = true } = {}) {
     ? wallpaperTransition.to.appearance || appearanceTheme : appearanceTheme;
   const [composerOpen, setComposerOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useThemePanel();
-  const [themePanelPresent, setThemePanelPresent] = useState(false);
-  useEffect(() => {
-    // Warm once after the first visit. Closed panels remain inert; repeatedly
-    // rebuilding all controls was competing with the sidebar's motion.
-    if (themeOpen) setThemePanelPresent(true);
-  }, [themeOpen]);
   const [aiWorkspaceBusy, setAIWorkspaceBusy] = useState(false);
   const [themeGalleryRequest, setThemeGalleryRequest] = useState(0);
   const [pageContextOpen, setPageContextOpen] = useState(false);
@@ -414,7 +408,8 @@ export function App({ hostActive = true } = {}) {
   useEffect(() => {
     function onKey(event) {
       if (aiWorkspaceBusy) return;
-      if (!getHomeRoot()?.contains(event.target)) return;
+      const panelEscape = event.key === "Escape" && themeOpen && themeRef.current?.contains(event.target);
+      if (!panelEscape && !getHomeRoot()?.contains(event.target)) return;
       if (widgetAI) {
         if (event.key === 'Escape' && !event.defaultPrevented && !dialog) aiComposerRef.current?.closeOverlays();
         if (event.key === '/' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName) && !dialog && !composerOpen) {
@@ -534,6 +529,17 @@ export function App({ hostActive = true } = {}) {
     paused: Boolean(widgetAI || aiWorkspaceBusy || composerOpen || dialog || themeOpen || shortcutEditing || pageActionsOpen || pageManagerOpen || pageContextOpen),
   };
 
+  // The corner controls follow the live viewport while the page layout is frozen.
+  const showHomeTools = hostActive && !widgetAI && !aiWorkspaceBusy;
+  const homeTools = <>
+    <ThemeEntry triggerRef={themeTriggerRef} expanded={themeOpen} onClick={toggleThemePanel}/>
+    <HomeCornerControls
+      showPlanSwitch={showHomeTools}
+      showReleaseGuide={showHomeTools && !boardEditing && !dialog && !pageManagerOpen && !composerOpen}
+      promotionProps={preferences.promotion && preferences.promotionStyle === 'card' ? promotionProps : null}
+    />
+  </>;
+
   const themeSidebar = (
       <aside
         ref={themeRef}
@@ -544,8 +550,10 @@ export function App({ hostActive = true } = {}) {
       >
         <ThemeSidebarResizeHandle />
         <div className="theme-sidebar-content">
-          {(themeOpen || themePanelPresent) && !widgetAI && (
+          {!widgetAI && (
           <ThemePanel
+            open={themeOpen}
+            canWarm={hostActive && !aiWorkspaceBusy}
             openThemesRequest={themeGalleryRequest}
             theme={preferences.theme}
             themeSource={preferences.themeSource}
@@ -583,7 +591,7 @@ export function App({ hostActive = true } = {}) {
 
   return (
     <ComposerWeatherContext.Provider value={selectedWallpaper?.weather || null}>
-    <AIWorkspace homeTools={<ThemeEntry triggerRef={themeTriggerRef} expanded={themeOpen} onClick={toggleThemePanel}/>} wallpaper={selectedWallpaper} reflectionWallpaper={selectedWallpaper || { color:getThemeBackground(preferences.theme, appearanceTheme), name:'当前主题' }} wallpaperTransition={wallpaperTransition} wallpaperBlur={preferences.wallpaperBlur} disabled={widgetAI} onActivityChange={setAIWorkspaceBusy} onNavigatePage={() => setPageManagerOpen(false)} onNewChat={prompt => {
+    <AIWorkspace homeTools={homeTools} wallpaper={selectedWallpaper} reflectionWallpaper={selectedWallpaper || { color:getThemeBackground(preferences.theme, appearanceTheme), name:'当前主题' }} wallpaperTransition={wallpaperTransition} wallpaperBlur={preferences.wallpaperBlur} disabled={widgetAI} onActivityChange={setAIWorkspaceBusy} onNavigatePage={() => setPageManagerOpen(false)} onNewChat={prompt => {
       setWidgetAI(false); aiComposerRef.current?.closeOverlays();
       setDialog(null); setThemeOpen(false); setPageManagerOpen(false); boardRef.current?.dismissOverlays(); setBoardEditing(false);
       composerRef.current?.startNew(prompt);
@@ -642,9 +650,6 @@ export function App({ hostActive = true } = {}) {
         }}
       />
       <HomeControls
-        showPlanSwitch={hostActive && !widgetAI && !themeOpen && !aiWorkspaceBusy}
-        showReleaseGuide={hostActive && !widgetAI && !themeOpen && !aiWorkspaceBusy && !boardEditing && !dialog && !pageManagerOpen && !composerOpen}
-        promotionProps={preferences.promotion && preferences.promotionStyle === 'card' ? promotionProps : null}
         pageProps={!widgetAI ? {
           ref: pageIndicatorRef,
           visible: preferences.shortcuts,

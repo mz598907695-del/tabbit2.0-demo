@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { bundledWallpaperIds, promotedWallpaperIds } from '../../src/personalized-home-2-0/themes/officialWallpapers.js';
 import { readWallpapers, validateWallpaperFile, MAX_WALLPAPER_BYTES, refreshWallpaperVideoPoster } from '../../src/personalized-home-2-0/themes/wallpapers.js';
 
 const id=n=>`wallpaper-00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
@@ -27,11 +28,14 @@ function database(t,records,{failGet=false,failPut=false}={}) {
   return {reads,state};
 }
 
-test('promoted wallpaper blobs stay unread while personal uploads are sorted and validated',async t=>{
-  const promoted=Array.from({length:43},(_,n)=>record(n));
+test('current and retired preset backups stay unread while personal uploads are sorted and validated',async t=>{
+  const promoted=[...bundledWallpaperIds,
+    'wallpaper-89022284-83ea-4ed2-8c70-e9680652932b',
+    'wallpaper-42051f26-79a1-4126-a648-126a3de5e0bb',
+  ].map((id,n)=>({...record(n),id}));
   const mine=[record(44,200),record(45,100),{...record(46),blob:'invalid'}];
   const {reads,state}=database(t,[...promoted,...mine]);
-  const result=await readWallpapers({excludeIds:new Set(promoted.map(r=>r.id))});
+  const result=await readWallpapers({excludeIds:promotedWallpaperIds});
   assert.deepEqual(result.map(r=>r.id),[id(44),id(45)]);
   assert.equal(reads.filter(([kind])=>kind==='getAll').length,0);
   assert.deepEqual(reads.filter(([kind])=>kind==='get').map(([,key])=>key),mine.map(r=>r.id));

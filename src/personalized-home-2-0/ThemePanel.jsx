@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ImagePlus, RefreshCw, Trash2, X } from './icons';
 import { isWallpaperTheme, WALLPAPER_ACCEPT } from './themes/wallpapers';
 import { getBundledWallpaper } from './themes/officialWallpapers';
@@ -23,7 +23,39 @@ function GalleryPreview({ item }) {
 const themeCategories = ["solid", "illustrated", "mine"];
 const getThemeCategory = theme => isOfficialWallpaperTheme(theme) ? "solid" : isCommunityWallpaperTheme(theme) ? "illustrated" : isWallpaperTheme(theme) ? "mine" : "solid";
 
-export function ThemePanel({
+// Keep the animated category shells in place. Retain visited lists for the
+// cross-fade and to preserve each category's scroll position.
+function GalleryItems({ active, children }) {
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
+  return visited ? children() : null;
+}
+
+export function ThemePanel({ open = true, canWarm = false, ...props }) {
+  const [warmed, setWarmed] = useState(false);
+  const [firstView, setFirstView] = useState(null);
+  const ready = warmed || Boolean(firstView);
+  useEffect(() => {
+    if (ready || !canWarm) return;
+    const warm = () => startTransition(() => setWarmed(true));
+    if (window.requestIdleCallback) {
+      const idle = window.requestIdleCallback(warm, { timeout: 800 });
+      return () => window.cancelIdleCallback(idle);
+    }
+    const timer = window.setTimeout(warm, 180);
+    return () => window.clearTimeout(timer);
+  }, [ready, canWarm]);
+
+  // Resolve the first entry in the opening commit, even if idle hasn't run.
+  // A direct gallery entry starts a fresh stack to avoid a second slide.
+  if (open && !firstView) setFirstView(props.openThemesRequest ? 'themes' : 'settings');
+  if (!ready) return null;
+  return <ThemePanelContent key={firstView || 'settings'} open={open} preloading={!firstView} {...props} />;
+}
+
+function ThemePanelContent({
+  open,
+  preloading,
   theme,
   themeSource = 'color',
   onTheme,
@@ -77,7 +109,6 @@ export function ThemePanel({
   const themeEntryRef = useRef(null);
   const backRef = useRef(null);
   const settingsRef = useRef(null);
-  const previousViewRef = useRef(null);
   const tabRefs = useRef([]);
   const galleryRef = useRef(null);
   const themeGridRef = useRef(null);
@@ -99,17 +130,16 @@ export function ThemePanel({
   }, [theme]);
 
   useLayoutEffect(() => {
+    if (!open) return;
     if (view === "themes") {
-      tabRefs.current[themeCategories.indexOf(getThemeCategory(theme))]?.focus({ preventScroll: true });
-    } else if (previousViewRef.current === "themes") {
-      themeEntryRef.current?.focus({ preventScroll: true });
+      tabRefs.current[themeCategories.indexOf(category)]?.focus({ preventScroll: true });
     } else {
       themeEntryRef.current?.focus({ preventScroll: true });
     }
-    previousViewRef.current = view;
-  }, [view]);
+  }, [open, view]);
 
   useLayoutEffect(() => {
+    if (!open) return;
     if (view !== "themes") { revealedThemeRef.current = null; return; }
     const gallery = galleryRef.current;
     const grid = themeGridRef.current;
@@ -155,9 +185,10 @@ export function ThemePanel({
       if (layoutFrame !== null) cancelAnimationFrame(layoutFrame);
       if (revealFrame !== null) cancelAnimationFrame(revealFrame);
     };
-  }, [view, category, theme]);
+  }, [open, view, category, theme]);
 
   useLayoutEffect(() => {
+    if (!open) return;
     const grid = themeGridRef.current;
     const card = grid?.querySelector('.overlay-official-theme-card[aria-pressed="true"]');
     if (view !== "themes" || !grid || !card) { setThemeSelectionRect(null); return; }
@@ -171,7 +202,7 @@ export function ThemePanel({
     observer.observe(card);
     measure();
     return () => observer.disconnect();
-  }, [view, category, theme, gallerySelected, wallpapers.length, officialThemes]);
+  }, [open, view, category, theme, gallerySelected, wallpapers.length, officialThemes]);
 
   const themeSelection = themeSelectionRect && <span
     className="overlay-official-theme-selection"
@@ -393,7 +424,7 @@ export function ThemePanel({
                   <span className="overlay-app-icon-image-frame">
                     <img className="overlay-app-icon-image" src={`/personalized-home-2-0/asset/images/app-icons/${index + 1}.webp`} alt="" width="200" height="200" draggable="false" />
                   </span>
-                  <span className="overlay-app-icon-selected" aria-hidden="true" />
+                  <span className="overlay-app-icon-selected" aria-hidden="true" style={preloading ? { animationPlayState:'paused' } : undefined} />
                 </button>
               ))}
             </div>
@@ -444,7 +475,7 @@ export function ThemePanel({
               aria-hidden={category !== id} inert={category !== id}>
               <div ref={category === id ? themeGridRef : null} className="overlay-official-theme-grid" aria-label={label}>
                 {category === id && themeSelection}
-                {items.map(item => (
+                <GalleryItems active={open && view === "themes" && category === id}>{() => items.map(item => (
                   <button
                     key={item.id}
                     ref={element => { if (category === id && item.id === theme) selectedThemeRef.current = element; }}
@@ -458,7 +489,7 @@ export function ThemePanel({
                     </span>
                     <span className="overlay-official-theme-title">{item.name}</span>
                   </button>
-                ))}
+                ))}</GalleryItems>
               </div>
             </div>)}
             <div className="overlay-theme-browser" data-active={category === "mine"} ref={category === "mine" ? galleryRef : null}
@@ -482,7 +513,7 @@ export function ThemePanel({
                     </button>
                     <input ref={wallpaperInputRef} hidden type="file" accept={WALLPAPER_ACCEPT} onChange={onWallpaperUpload}/>
                   </div>
-                  {wallpapers.map(item => {
+                  <GalleryItems active={open && view === "themes" && category === "mine"}>{() => wallpapers.map(item => {
                     const selected = gallerySelected && item.id === theme;
                     const stored = isWallpaperTheme(item.id);
                     return <div className="overlay-wallpaper-item" key={item.id}>
@@ -506,7 +537,7 @@ export function ThemePanel({
                         onClick={() => setWallpaperToDelete(item)}
                       ><Trash2 size={14}/></button>}
                     </div>;
-                  })}
+                  })}</GalleryItems>
                 </div>
                 {error && <p className="overlay-wallpaper-error" role="status">{error}</p>}
             </div>

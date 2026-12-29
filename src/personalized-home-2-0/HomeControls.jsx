@@ -1,8 +1,7 @@
 import { ChoicePopover } from "../browser/BrowserMenus";
 import { SpaceContext } from "../browser/SpaceContext";
-import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import { ReleaseGuideContext } from '../updates/AutoUpdate';
-import { BROWSER_LAYOUT_SETTLED_EVENT, isBrowserLayoutChanging } from '../browserLayoutMotion';
 import { PaletteIcon } from './PaletteIcon';
 import { PromotionCarousel } from './PromotionCarousel';
 import { PageIndicator } from './PageIndicator';
@@ -10,22 +9,9 @@ import { PageIndicator } from './PageIndicator';
 const ReleaseGuide = lazy(() => import('../updates/ReleaseGuide'));
 
 export function ThemeEntry({ triggerRef, expanded, onClick }) {
-  const [settling, setSettling] = useState(false);
-  useLayoutEffect(() => {
-    const waiting = !expanded && isBrowserLayoutChanging();
-    setSettling(waiting);
-    if (!waiting) return;
-    const settled = () => {
-      setSettling(false);
-      requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
-    };
-    window.addEventListener(BROWSER_LAYOUT_SETTLED_EVENT, settled, { once: true });
-    return () => window.removeEventListener(BROWSER_LAYOUT_SETTLED_EVENT, settled);
-  }, [expanded, triggerRef]);
-  if (expanded || settling) return null;
   return <aside className="corner-tools" aria-label="首页设置">
     <button type="button" className="theme-button" ref={triggerRef} data-popover-trigger
-      aria-label="主题" title="主题" aria-expanded={false} aria-controls="theme-settings-panel" onClick={onClick}
+      aria-label="主题" title="主题" aria-expanded={expanded} aria-controls="theme-settings-panel" onClick={onClick}
     >
       <PaletteIcon size={16} aria-hidden="true"/>
     </button>
@@ -61,7 +47,7 @@ function DemoPlanSwitch() {
     <button type="button" ref={trigger} className="demo-plan-button" data-popover-trigger
       aria-haspopup="menu" aria-expanded={open} title="切换演示方案" onClick={() => setOpen(value => !value)}>
       方案 {plan}
-      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+      <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
         <path d="m2.5 7.5 3.5-3.5 3.5 3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>
     </button>
@@ -70,22 +56,32 @@ function DemoPlanSwitch() {
   </div>;
 }
 
-export default function HomeControls({ showPlanSwitch, showReleaseGuide, promotionProps, pageProps, announcement }) {
+export function HomeCornerControls({ showPlanSwitch, showReleaseGuide, promotionProps }) {
   const guide = useContext(ReleaseGuideContext);
   // Finishing the tour should leave the corner clear until the user returns.
   const [finishedHere, setFinishedHere] = useState(false);
   useEffect(() => { if (!showPlanSwitch) setFinishedHere(false); }, [showPlanSwitch]);
+  if (showReleaseGuide && guide) {
+    return <Suspense fallback={null}>
+      <div className="release-guide-stack">
+        <DemoPlanSwitch/>
+        <ReleaseGuide page={guide.page} select={next => {
+          if (next === null) setFinishedHere(true);
+          guide.select(next);
+        }}/>
+      </div>
+    </Suspense>;
+  }
   return <>
     {showPlanSwitch && <DemoPlanSwitch/>}
-    {showReleaseGuide && guide && <Suspense fallback={null}>
-      <ReleaseGuide page={guide.page} select={next => {
-        if (next === null) setFinishedHere(true);
-        guide.select(next);
-      }}/>
-    </Suspense>}
     {!guide && !finishedHere && promotionProps && <aside className="corner-promotion" aria-label="首页活动">
       <PromotionCarousel {...promotionProps}/>
     </aside>}
+  </>;
+}
+
+export default function HomeControls({ pageProps, announcement }) {
+  return <>
     {pageProps && <PageIndicator {...pageProps}/>}
     <span className="page-indicator-sr-only" role="status" aria-live="polite">{announcement}</span>
   </>;

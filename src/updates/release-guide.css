@@ -1,19 +1,37 @@
-.release-guide {
+.release-guide-stack {
   position:absolute;
   z-index:20;
   right:12px;
   bottom:12px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
   width:min(260px, 100% - 24px);
   max-height:calc(100% - 24px);
+  pointer-events:none;
+}
+.release-guide-stack > * { pointer-events:auto; }
+.release-guide-stack .demo-plan-switch {
+  position:relative;
+  inset:auto;
+  flex:none;
+  align-self:flex-end;
+}
+.release-guide {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  border-radius:20px;
+  font-family:var(--app-font-family);
+  text-align:left;
+}
+.release-guide-scroll {
   overflow:auto;
   overscroll-behavior:contain;
   scrollbar-width:none;
-  border-radius:20px;
-  background:var(--nine-color-fill-container-base);
-  color:var(--nine-color-text-title);
-  box-shadow:0 0 0 .5px var(--nine-color-border-alpha-subtle), 0 2px 6px -2px #12162610, 0 12px 30px -8px #12162629;
-  font-family:var(--app-font-family);
-  text-align:left;
+  border-radius:inherit;
+  corner-shape:inherit;
 }
 @supports (corner-shape:superellipse(1.5)) {
   .release-guide { border-radius:27px; corner-shape:superellipse(1.5); }
@@ -31,7 +49,7 @@
 }
 .release-guide-pages span {
   width:100%;
-  height:3px;
+  height:4px;
   overflow:hidden;
   border-radius:var(--nine-radius-full);
   background:#fff6;
@@ -59,19 +77,20 @@
 }
 .release-guide .release-guide-action {
   width:100%;
+  height:32px;
   font-size:var(--nine-font-size-14);
   line-height:24px;
   font-weight:500;
   border-radius:var(--nine-radius-full);
   border:0;
-  padding:6px 12px;
+  padding:0 12px;
   color:var(--nine-color-text-on-neutral);
   background:var(--nine-color-fill-action-inverse);
 }
 .release-guide-action:hover { opacity:.84; }
 .release-guide button:focus-visible { outline:2px solid var(--nine-color-action-primary); outline-offset:2px; }
 @media (prefers-reduced-motion:no-preference) {
-  .release-guide { animation:update-appear 180ms ease-out; }
+  .release-guide-stack { animation:update-appear 180ms ease-out; }
   .release-guide-caption { animation:guide-caption 200ms cubic-bezier(.24,.68,.2,1); }
   .release-guide-action { transition:opacity 120ms ease; }
 }
@@ -79,23 +98,23 @@
 
 /* Reserve the lower-right corner without moving other pages or the user's board settings. */
 @scope (.personalized-home) {
-  .home:has(> .release-guide) { overflow:clip; }
-  .home:has(> .release-guide) .demo-plan-switch { right:284px; }
-  .home[data-shortcuts-visible="true"]:has(> .release-guide) .home-scroll {
-    /* Every shortcut can scroll clear of the 284px card and its two gaps. */
-    padding-bottom:309px;
-    scroll-padding-bottom:309px;
+  .aiw-home:has(> .release-guide-stack) .home { overflow:clip; }
+  .aiw-home:has(> .release-guide-stack) .home[data-shortcuts-visible="true"] .home-scroll {
+    /* Every shortcut can scroll clear of the 324px stack and its two gaps. */
+    padding-bottom:349px;
+    scroll-padding-bottom:349px;
   }
-  .home:has(> .release-guide) .home-content {
+  .aiw-home:has(> .release-guide-stack) .home-content {
     /* Leave the usual logo offset whenever the composer and guide both fit. */
-    --guide-top-limit:max(8px, var(--home-viewport-height) - 506px);
+    --guide-top-limit:max(8px, var(--home-viewport-height) - 550px);
     --home-content-top:min(calc(var(--home-viewport-height) * .25), var(--guide-top-limit));
+    gap:clamp(8px, var(--home-viewport-height) - 534px, 24px);
   }
-  .home[data-shortcuts-visible="false"]:has(> .release-guide) .home-content {
+  .aiw-home:has(> .release-guide-stack) :is(.brand-toggle, .brand-wind-motion, .brand-mark) {
+    width:clamp(26px, var(--home-viewport-height) - 482px, 52px);
+    height:clamp(26px, var(--home-viewport-height) - 482px, 52px);
+  }
+  .aiw-home:has(> .release-guide-stack) .home[data-shortcuts-visible="false"] .home-content {
     --home-content-top:min(calc(var(--home-viewport-height) * .30), var(--guide-top-limit));
-  }
-  @container home-canvas (max-width:850px) {
-    /* Leave the send button accessible when the composer docks at the top. */
-    .home:has(> .release-guide) .demo-plan-switch { left:12px; right:auto; }
   }
 }

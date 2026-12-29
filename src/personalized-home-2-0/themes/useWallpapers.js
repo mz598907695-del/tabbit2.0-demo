@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteWallpaper, getWallpaperErrorMessage, readWallpapers, refreshWallpaperVideoPoster, saveWallpaper } from './wallpapers.js';
-import { bundledWallpaperIds } from './officialWallpapers';
+import { promotedWallpaperIds } from './officialWallpapers';
 
 export function useWallpapers() {
   const [wallpapers, setWallpapers] = useState([]);
@@ -51,7 +51,7 @@ export function useWallpapers() {
     readyRef.current = false;
     setReady(false);
     setLoading(true);
-    readWallpapers({ excludeIds: bundledWallpaperIds }).then(records => {
+    readWallpapers({ excludeIds: promotedWallpaperIds }).then(records => {
       if (!mounted.current || lifecycle.current !== generation) return;
       // Official and community themes resolve from bundled assets; only new uploads
       // belong to 我的. Keep the original device records as migration backups.

@@ -31,15 +31,18 @@ static NSString *safariVersion(void) {
 
 static NSString *siteUserAgent(NSURLRequest *request) {
     NSString *host = request.URL.host.lowercaseString;
+    BOOL isXuecheng = [host isEqual:@"km.sankuai.com"];
     BOOL needsVersion = [host isEqual:@"web.okjike.com"] || [host isEqual:@"web.whatsapp.com"];
-    if (!needsVersion && ![host isEqual:@"bilibili.com"] && ![host hasSuffix:@".bilibili.com"]) return nil;
+    if (!isXuecheng && !needsVersion && ![host isEqual:@"bilibili.com"] && ![host hasSuffix:@".bilibili.com"]) return nil;
     NSString *agent = [request valueForHTTPHeaderField:@"User-Agent"];
     if (!agent.length) return nil;
     // The new request can still carry our previous site's override.
-    NSRange suffix = [agent rangeOfString:@" (Version/[0-9.]+ )?Safari/[0-9.]+$" options:NSRegularExpressionSearch];
+    NSRange suffix = [agent rangeOfString:@" ((Version|Chrome)/[0-9.]+ )?Safari/[0-9.]+$" options:NSRegularExpressionSearch];
     if (suffix.location != NSNotFound) agent = [agent substringToIndex:suffix.location];
     NSRange version = [agent rangeOfString:@"(?<=AppleWebKit/)[0-9.]+" options:NSRegularExpressionSearch];
     if (version.location == NSNotFound) return nil;
+    // Keep the WebKit base intact so subsequent sites can use their own suffix.
+    if (isXuecheng) return [agent stringByAppendingString:@" Chrome/159.0.0.0 Safari/537.36"];
     if (needsVersion && safariVersion())
         return [agent stringByAppendingFormat:@" Version/%@ Safari/%@", safariVersion(), [agent substringWithRange:version]];
     return [agent stringByAppendingFormat:@" Safari/%@", [agent substringWithRange:version]];
