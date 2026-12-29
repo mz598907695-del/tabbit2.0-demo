@@ -1,5 +1,6 @@
 import { startTransition, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ImagePlus, RefreshCw, Trash2, X } from './icons';
+import { ChevronLeft, ImagePlus, RefreshCw, Trash2 } from './icons';
+import PanelCloseButton from './PanelCloseButton';
 import { isWallpaperTheme, WALLPAPER_ACCEPT } from './themes/wallpapers';
 import { getBundledWallpaper } from './themes/officialWallpapers';
 import { officialWallpapers as officialThemes, communityWallpapers as communityThemes, isOfficialWallpaperTheme, isCommunityWallpaperTheme } from './themes/officialWallpapers';
@@ -269,9 +270,7 @@ function ThemePanelContent({
         <div className="overlay-panel-page overlay-panel-page-settings" data-tauri-drag-region aria-hidden={view !== "settings"} inert={view !== "settings"}>
           <div className="overlay-panel-heading" data-tauri-drag-region>
             <h2 data-tauri-drag-region>自定义 Tabbit</h2>
-            <button className="overlay-icon-button overlay-panel-close" type="button" aria-label="关闭主题设置" onClick={onClose}>
-              <X size={16} />
-            </button>
+            <PanelCloseButton label="关闭主题设置" onClose={onClose}/>
           </div>
         <div ref={settingsRef} className="overlay-customize-settings" data-tauri-drag-region>
           <section className="overlay-settings-group overlay-appearance-group" data-tauri-drag-region aria-labelledby={`${panelId}-appearance-heading`}>
@@ -439,9 +438,7 @@ function ThemePanelContent({
               </button>
               <h2 className="overlay-subpage-title">更多主题</h2>
             </div>
-            <button className="overlay-icon-button overlay-panel-close" type="button" aria-label="关闭主题设置" onClick={onClose}>
-              <X size={16} />
-            </button>
+            <PanelCloseButton label="关闭主题设置" onClose={onClose}/>
           </div>
         <div className="overlay-theme-page">
           <div className="overlay-theme-tabs" data-category={category} role="tablist" aria-label="主题类型">

@@ -18,7 +18,7 @@ import { SpaceContainer } from './browser/SpaceMenu';
 import SpaceDialog from './SpaceDialog';
 import { randomSpaceIcons, spaceIconByName } from './spaceIcons';
 import { spaceColors } from './spaceColors';
-import { readSpaceAppearance, saveColorAppearance } from './personalized-home-2-0/themes/space-appearance-values';
+import { initializeNewSpaceTheme } from './demoDefaults';
 import WindowBackground from './WindowBackground';
 import { WindowWallpaperContext, type WindowWallpaperState } from './windowWallpaper';
 import { SpaceContext, defaultSpaceAppearances } from './browser/SpaceContext';
@@ -94,23 +94,15 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
   const cancelCreate = useCallback(() => setCreateSpaceOpen(false), []);
   const addSpaces = useCallback((appearances: SpaceAppearance[], preset: typeof spaceColors[number]) => {
     const firstId = spaceAppearances.length;
-    // The other plan can still be painted when its replacement first mounts.
-    const mode = readSpaceAppearance(localStorage, storageId(plan, selectedSpace), matchMedia('(prefers-color-scheme: dark)').matches);
-    const presetTint = mode === 'dark' ? preset.darkTint : preset.tint;
     appearances.forEach((appearance, offset) => {
       const id = firstId + offset;
       const key = storageId(plan, id);
       SPACE_TABS[id] = emptySpaceTabs();
       spaceTabLayouts.delete(id);
-      if (appearance.agentRunning || appearance.agentHub) {
-        if (!appearance.agentHub) SPACE_TABS[id].loose.push({id:AGENT_TAB_ID, title:appearance.agentPage ? agentTitles[appearance.agentPage] : 'Notion'});
-        saveColorAppearance(localStorage, key, mode);
-        localStorage.setItem(`tabbit-glass-theme:${key}`, mode);
-        localStorage.setItem(`tabbit-glass-theme-source:${key}`, 'color');
-        localStorage.setItem(`tabbit-glass-theme-appearance:${key}`, mode);
+      if (appearance.agentRunning && !appearance.agentHub) {
+        SPACE_TABS[id].loose.push({id:AGENT_TAB_ID, title:appearance.agentPage ? agentTitles[appearance.agentPage] : 'Notion'});
       }
-      localStorage.setItem(`tabbit-glass-space:${key}`, JSON.stringify({ color:preset.tintColor, tint:presetTint, clear: false, veil: 0, highlight: 0, edge: 15 }));
-      localStorage.setItem(`tabbit-glass-tint:${key}`, String(presetTint));
+      initializeNewSpaceTheme(localStorage, key, preset.tintColor);
     });
     setSpaceAppearances(current => {
       // React can replay the initial layout effect when restoring plan 2.
@@ -118,7 +110,7 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
       return [...current, ...appearances];
     });
     return firstId;
-  }, [plan, selectedSpace, spaceAppearances.length, SPACE_TABS, spaceTabLayouts]);
+  }, [plan, spaceAppearances.length, SPACE_TABS, spaceTabLayouts]);
   const hubId = spaceAppearances.findIndex(space => space.agentHub);
   useLayoutEffect(() => {
     if (plan === '2' && hubId < 0) {
@@ -178,12 +170,12 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
     setDeleteSpaceId(null);
   };
   const [mode, setMode] = useState<Mode>(initialSpace?.mode ?? "vertical");
-  useNativeChatButton(mode, overviewOpen);
   const [verticalCollapsed, setVerticalCollapsed] = useState(false);
   const [activeTabs, setActiveTabs] = usePlanState<Record<number, string>>(plan, () => initialSpace?.activeTabs ?? {});
   const activeTab = activeTabs[selectedSpace] ?? initialSpaceTab(selectedSpace);
   const rightPanel = useState<RightPanel>(null);
   const chatOpen = rightPanel[0] === 'chat';
+  useNativeChatButton(mode, overviewOpen, chatOpen);
   const setRightPanel = rightPanel[1];
   useEffect(() => {
     const detach = () => {
@@ -349,7 +341,7 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
   // Both layouts keep the same persistent page hosts; only the browser chrome differs.
   const seedGroup = SPACE_TABS[selectedSpace].groups[activeTab];
   const savedGroup = mode === 'vertical' ? spaceTabLayouts.get(selectedSpace)?.groups[activeTab] : undefined;
-  const content = <RightPanelContext.Provider value={rightPanel}><WindowWallpaperContext.Provider value={setWindowWallpaper}><BrowserContent isNewTab={isNewTab} chat={<ChatSidebar covered={overviewOpen} open={chatOpen} onClose={toggleChat}/>}>
+  const content = <RightPanelContext.Provider value={rightPanel}><WindowWallpaperContext.Provider value={setWindowWallpaper}><BrowserContent isNewTab={isNewTab} chat={<ChatSidebar overview={overviewOpen} open={chatOpen} onClose={toggleChat}/>}>
     {website ? <WebPage page={website} covered={overviewOpen}/> : isTabGroup(activeTab) ? (
       <section className="group-page">
         <h1><span className="collapsed-group-dot" style={{ background:savedGroup?.color ?? seedGroup?.color }}/>{savedGroup?.label ?? seedGroup?.label}</h1>
@@ -376,7 +368,7 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
 
   return (
     <SpaceContext.Provider value={spaceContext}>
-      <main className={`glass-surface mode-${mode} ${isNewTab ? 'has-new-tab' : ''} ${verticalCollapsed ? 'vertical-collapsed' : ''}`} data-tauri-drag-region onClick={() => setMenuOpen(false)}>
+      <main className={`glass-surface mode-${mode} ${isNewTab ? 'has-new-tab' : ''} ${verticalCollapsed ? 'vertical-collapsed' : ''}`} data-chat-open={chatOpen} data-tauri-drag-region onClick={() => setMenuOpen(false)}>
         <WindowBackground {...windowWallpaper}/>
         <div className="browser-window" data-tauri-drag-region>
           {mode === 'horizontal' ? (
@@ -429,7 +421,7 @@ function App({initialSpace}: {initialSpace?:SpaceSnapshot}) {
           {editSpaceId !== null && <SpaceDialog kind="edit" key={`edit-${editSpaceId}`} space={spaceAppearances[editSpaceId]} onCancel={cancelEdit} onConfirm={confirmEdit}/>}
           {createSpaceOpen && <SpaceDialog kind="create" onCancel={cancelCreate} onConfirm={confirmCreate}/>}
         </div>
-        {overviewOpen && <SpaceOverview activeTabs={activeTabs} mountedSpaceIds={mountedSpaceIds}
+        {overviewOpen && <SpaceOverview activeTabs={activeTabs} mountedSpaceIds={mountedSpaceIds} chatOpen={chatOpen} onToggleChat={toggleChat}
           onClose={() => { setCachedIds([]); setOverviewOpen(false); }}
           dialogOpen={createSpaceOpen || editSpaceId !== null}
           onCreate={() => setCreateSpaceOpen(true)} onEdit={setEditSpaceId}

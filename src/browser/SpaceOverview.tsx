@@ -14,6 +14,7 @@ import { resolveThemeSource } from '../themeSelection';
 import { brandMarkColor, spaceColors, workspaceFaviconColor } from '../spaceColors';
 import { tabAddressFor } from '../tabAddresses';
 import SpaceIcon from '../SpaceIcon';
+import { ChatButton } from './BrowserToolbar';
 import { HorizontalTabPreview } from './HorizontalTabs';
 import OverviewToolbar, { type OverviewAction, type ToolbarPoint } from './OverviewToolbar';
 import { observeOverviewGlow } from './overviewGlow';
@@ -25,9 +26,9 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 // Copy the rendered shell without mounting extra home pages, media players or event handlers.
 function makeTemplate(browser: HTMLElement) {
   const shell = browser.cloneNode(true) as HTMLElement;
-  shell.querySelectorAll('.app-update-notice, .release-guide-stack').forEach(node => node.remove());
+  shell.querySelectorAll('.app-update-notice, .release-guide-stack, .chat-mount').forEach(node => node.remove());
   // AppKit surfaces are outside the DOM. Use the web styles in snapshots.
-  shell.querySelectorAll('.chat-button[data-native], .chat-side form[data-native]').forEach(node => node.removeAttribute('data-native'));
+  shell.querySelector('.chat-button[data-native]')?.removeAttribute('data-native');
   shell.querySelectorAll('.horizontal-tabs, .vertical-space-sidebar-layer, .glass-debug, .space-menu, .browser-theme-panel-host, .vertical-space-preview, .wallpaper-background-layers, .aiw-nav-host[aria-hidden="true"], .aiw-page-host[hidden], .space-indicator-tooltip, video, iframe, [role="dialog"]').forEach(node => node.remove());
   return shell;
 }
@@ -150,6 +151,8 @@ function renderThumbnail(host: HTMLElement, template: HTMLElement, layer: Elemen
 type Props = {
   activeTabs: Record<number, string>;
   mountedSpaceIds: number[];
+  chatOpen: boolean;
+  onToggleChat: () => void;
   onClose: () => void;
   dialogOpen: boolean;
   onCreate: () => void;
@@ -172,8 +175,10 @@ function spring(t: number) {
 // has one centered card after cleanup, or the measured survivors before undo.
 function animateCleanup(panel: HTMLDialogElement, items: HTMLButtonElement[], target: ToolbarPoint,
     beforeUndo?: Map<string, DOMRect>) {
-  const grid = getComputedStyle(panel.querySelector('.overview-grid')!);
-  const centerX = panel.clientWidth / 2;
+  const gridElement = panel.querySelector('.overview-grid')!;
+  const grid = getComputedStyle(gridElement);
+  const bounds = gridElement.getBoundingClientRect();
+  const centerX = bounds.left + bounds.width / 2;
   const centerY = (panel.clientHeight + parseFloat(grid.paddingTop) - parseFloat(grid.paddingBottom)) / 2;
   const height = items[0].getBoundingClientRect().height;
   const stackX = (centerX + target.x) / 2;
@@ -235,7 +240,7 @@ function animateCleanup(panel: HTMLDialogElement, items: HTMLButtonElement[], ta
   });
 }
 
-export default function SpaceOverview({ activeTabs, mountedSpaceIds, onClose, dialogOpen, onCreate, onEdit, onClean, onUndo, undoCount }: Props) {
+export default function SpaceOverview({ activeTabs, mountedSpaceIds, chatOpen, onToggleChat, onClose, dialogOpen, onCreate, onEdit, onClean, onUndo, undoCount }: Props) {
   const { selectedSpace, selectSpace, visibleSpaceIds, spaces } = useContext(SpaceContext);
   const dialog = useRef<HTMLDialogElement>(null);
   const closing = useRef(false);
@@ -296,12 +301,13 @@ export default function SpaceOverview({ activeTabs, mountedSpaceIds, onClose, di
   function animateOverview(target: number, returning = false) {
     const panel = dialog.current!;
     const surface = panel.parentElement!;
+    const spaceWidth = panel.querySelector('.overview-stage')!.getBoundingClientRect().width;
     const items = cards();
     const current = items.find(card => Number(card.dataset.id) === target)!;
     const rect = current.getBoundingClientRect();
     const animations = items.flatMap((card, index) =>
       card === current ? [] : animateCard(card, index, returning));
-    const small = 'translate(' + rect.x + 'px,' + rect.y + 'px) scale(' + rect.width / innerWidth + ')';
+    const small = 'translate(' + rect.x + 'px,' + rect.y + 'px) scale(' + rect.width / spaceWidth + ')';
     const full = 'translate(0px,0px) scale(1)';
     const timing: KeyframeAnimationOptions = {
       duration: returning ? 420 : 500, delay: returning ? 40 : 0, fill: returning ? 'both' : 'backwards',
@@ -313,7 +319,7 @@ export default function SpaceOverview({ activeTabs, mountedSpaceIds, onClose, di
       // visible radius decreases from the card radius to zero at the window edge.
       const zoom = Array.from({ length: 13 }, (_, index) => {
         const progress = returning ? index / 12 : 1 - index / 12;
-        const scaleX = 1 + (innerWidth / rect.width - 1) * progress;
+        const scaleX = 1 + (spaceWidth / rect.width - 1) * progress;
         const scaleY = 1 + (innerHeight / rect.height - 1) * progress;
         return {
           transformOrigin:'top left',
@@ -339,7 +345,7 @@ export default function SpaceOverview({ activeTabs, mountedSpaceIds, onClose, di
     animations.push(current.animate(cardFrames, timing));
     for (const node of Array.from(surface.querySelectorAll(':scope > .browser-window, :scope > .container-fill'))) {
       const largeFrame = { transformOrigin:'top left', borderRadius:'0px', opacity:1 };
-      const smallFrame = { transformOrigin:'top left', borderRadius:radius * innerWidth / rect.width + 'px', opacity:1 };
+      const smallFrame = { transformOrigin:'top left', borderRadius:radius * spaceWidth / rect.width + 'px', opacity:1 };
       const frames = returning ? [
         { ...smallFrame, transform:from, opacity:0 },
         { ...smallFrame, transform:from, offset:.12, easing },
@@ -413,13 +419,28 @@ export default function SpaceOverview({ activeTabs, mountedSpaceIds, onClose, di
     const items = cards();
     document.body.dataset.spaceOverview = 'open';
     panel.showModal();
+    const surface = panel.parentElement!;
+    const stage = panel.querySelector<HTMLElement>('.overview-stage')!;
+    let spaceWidth = 0;
+    let resizeFrame = 0;
     const resize = () => {
+      resizeFrame = 0;
       settleCleanup.current?.();
-      const width = cards()[0].getBoundingClientRect().width;
-      panel.style.setProperty('--preview-scale', String(width / innerWidth));
-      panel.style.setProperty('--preview-height', width * innerHeight / innerWidth + 'px');
+      // The live window, wallpaper and thumbnails all use the space to the
+      // left of Chat. Measure layout width before any card transforms.
+      spaceWidth = stage.getBoundingClientRect().width;
+      surface.style.setProperty('--overview-space-width', spaceWidth + 'px');
+      const scale = parseFloat(getComputedStyle(cards()[0]).width) / spaceWidth;
+      panel.style.setProperty('--preview-scale', String(scale));
+      panel.style.setProperty('--preview-height', scale * innerHeight + 'px');
     };
     resize();
+    // Resizing the live window also notifies its own layout observers. Keep
+    // those writes outside the ResizeObserver delivery cycle.
+    const observer = new ResizeObserver(([entry]) => {
+      if (!resizeFrame && entry.contentRect.width !== spaceWidth) resizeFrame = requestAnimationFrame(resize);
+    });
+    observer.observe(stage);
     items[visibleSpaceIds.indexOf(selectedSpace)].focus();
     window.addEventListener('resize', resize);
     opening.current = reducedMotion() ? [] : animateOverview(selectedSpace);
@@ -451,9 +472,12 @@ export default function SpaceOverview({ activeTabs, mountedSpaceIds, onClose, di
     });
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(resizeFrame);
+      observer.disconnect();
       opening.current.forEach(animation => animation.cancel());
       window.removeEventListener('resize', resize);
       panel.close();
+      surface.style.removeProperty('--overview-space-width');
       delete document.body.dataset.spaceOverview;
     };
   }, []);
@@ -627,6 +651,8 @@ export default function SpaceOverview({ activeTabs, mountedSpaceIds, onClose, di
       items[(index + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length].focus();
     }}>
     {!dialogOpen && !leaving && <OverviewToolbar canEdit={!spaces[selectedSpace].agentHub} canClean={canClean} undoCount={undoCount} onAction={runAction}/>}
+    {!chatOpen && <ChatButton chatOpen={false} onChat={() => { cancelQuickSwitch(); onToggleChat(); }}/>}
+    <div className="overview-stage" data-tauri-drag-region>
     <div className="overview-grid" data-tauri-drag-region>
       {mountedSpaceIds.map(id => {
         const visible = visibleSpaceIds.includes(id);
@@ -654,6 +680,7 @@ export default function SpaceOverview({ activeTabs, mountedSpaceIds, onClose, di
           </span>
         </button>;
       })}
+    </div>
     </div>
     {Array.from(taskHosts, ([id, host]) => createPortal(
       <AgentPage index={agentTabPage(activeTabs[id] ?? initialSpaceTab(id), spaces[id].agentPage)}/>, host, 'task-' + id

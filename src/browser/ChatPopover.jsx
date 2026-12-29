@@ -24,7 +24,7 @@ function WebMenu({anchor,data,onClose,send}) {
       if (!el.contains(e.target)&&!anchor.contains(e.target)) onClose();
     };
     const key=e=>{
-      if(e.key==='Escape'){e.stopPropagation();onClose();anchor.focus({preventScroll:true})}
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose();anchor.focus({preventScroll:true})}
     };
     window.addEventListener('pointerdown',dismiss,true);
     window.addEventListener('keydown',key,true);
@@ -38,5 +38,5 @@ function WebMenu({anchor,data,onClose,send}) {
   return createPortal(<div ref={ref} className="chat-menu-fallback personalized-home" data-theme={document.documentElement.dataset.mode}>
     {data.kind==='chatHistory'?<ChatHistoryMenu data={data} onSelect={send}/>:
       <ComposerMenuContent data={data} send={send}/>}
-  </div>,document.body);
+  </div>,anchor.closest('dialog') ?? document.body);
 }

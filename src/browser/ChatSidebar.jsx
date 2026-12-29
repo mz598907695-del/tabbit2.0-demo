@@ -3,6 +3,7 @@ import { detachedChat, detachChat, dockChat, showChatWindow, manageSkills, subsc
 import {createPortal} from 'react-dom';
 import ComposerAddMenu from '../personalized-home-2-0/ComposerAddMenu';
 import ChatPopover from './ChatPopover';
+import PanelCloseButton from '../personalized-home-2-0/PanelCloseButton';
 import {readModelSelection} from '../personalized-home-2-0/composer-models';
 import {useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {ArrowUp} from '../personalized-home-2-0/icons';
@@ -14,6 +15,11 @@ import {INITIAL_DATA, readWorkspaceData} from '../personalized-home-2-0/ai-works
 import './chat-sidebar.css';
 
 const MIN_CHAT_WIDTH = 300;
+
+function browserChatHost(origin) {
+  return (document.documentElement.dataset.sideBySide==='true' && origin.closest('.vertical-workarea'))
+    || origin.closest('.browser-content-row');
+}
 
 function DockedIcon(){return <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -46,7 +52,7 @@ function ScreenShotIcon(){return <svg
       </g>
     </svg>}
 
-export default function ChatSidebar({open,onClose,covered=false}) {
+export default function ChatSidebar({open,onClose,overview=false}) {
   const [width,setWidth]=useState(MIN_CHAT_WIDTH);
   const [initialSelection] = useState(readModelSelection);
   const {draft='',history=INITIAL_DATA.chats,current=null,selection=initialSelection,mode='chat',policy=0,reference=''} =
@@ -138,6 +144,13 @@ export default function ChatSidebar({open,onClose,covered=false}) {
     input.current?.focus({preventScroll:true});
   }
   const marker=useRef(null);
+  // Move the same portal into the modal layer. Keeping its container stable
+  // preserves the conversation, editor and scroll position across switches.
+  const [mount]=useState(()=>{
+    const node=document.createElement('div');
+    node.className='chat-mount';
+    return node;
+  });
   const [host,setHost]=useState(null);
   const [theme,setTheme]=useState(document.documentElement.dataset.mode);
   useLayoutEffect(()=>{
@@ -145,21 +158,45 @@ export default function ChatSidebar({open,onClose,covered=false}) {
     observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-mode']});
     return ()=>observer.disconnect();
   },[]);
-  useChatMaterial(composer,host,open && !covered);
   useLayoutEffect(()=>{
-    if(detachedChat){setHost(marker.current.closest('.chat-window'));return;}
-    const locate=()=>setHost((document.documentElement.dataset.sideBySide==='true' && marker.current.closest('.vertical-workarea')) || marker.current.closest('.browser-content-row'));
+    const locate=()=>{
+      const origin=marker.current;
+      const target=detachedChat ? origin.closest('.chat-window')
+        : overview ? origin.closest('.glass-surface').querySelector(':scope > .space-overview')
+        : browserChatHost(origin);
+      if (!target || target===mount.parentElement) return;
+      target.append(mount);
+      setHost(target);
+      closePanel();
+    };
     locate();
     const observer=new MutationObserver(locate);
-    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-side-by-side']});
+    if (!overview && !detachedChat) observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-side-by-side']});
+    return ()=>{observer.disconnect();mount.remove();};
+  },[overview,mount,closePanel]);
+  // The normal host determines the inset and width limit in each tab layout.
+  useLayoutEffect(()=>{
+    if (!overview) return;
+    const origin=marker.current;
+    const browser=origin.closest('.browser-window');
+    const area=browserChatHost(origin);
+    const sync=()=>{
+      mount.style.setProperty('--chat-inset',innerHeight-area.clientHeight+'px');
+      const leftInset=browser.clientWidth-area.clientWidth;
+      mount.style.setProperty('--chat-limit',(innerWidth-leftInset)*.55+'px');
+    };
+    sync();
+    const observer=new ResizeObserver(sync);
+    observer.observe(area);
     return ()=>observer.disconnect();
-  },[]);
+  },[overview,mount]);
+  useChatMaterial(composer,host,open);
   useLayoutEffect(()=>{
     if(detachedChat && host) void showChatWindow();
   },[host]);
   return <><span hidden ref={marker}/>{host && createPortal(
     <aside className="chat-side" data-tauri-drag-region data-open={open} aria-hidden={!open} inert={!open} aria-label="Chat 侧栏" data-detached={detachedChat} style={{'--chat-width':width+'px'}}
-    onKeyDown={e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!e.nativeEvent.isComposing){e.stopPropagation();if(category){setCategory('');input.current?.focus()}else if(panel)setPanel('');else onClose()}}}>
+    onKeyDown={e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!e.nativeEvent.isComposing){e.preventDefault();e.stopPropagation();if(category){setCategory('');input.current?.focus()}else if(panel)setPanel('');else onClose()}}}>
     <div className="chat-inner" data-tauri-drag-region>
     {!detachedChat && <div className="chat-resize" role="separator" aria-label="调整 Chat 侧栏宽度" aria-orientation="vertical" tabIndex={0} aria-valuenow={width} aria-valuemin={MIN_CHAT_WIDTH} aria-valuemax={600}
       onPointerDown={e=>{resize.current={x:e.clientX,width:e.currentTarget.parentElement.offsetWidth};e.currentTarget.setPointerCapture(e.pointerId)}}
@@ -171,6 +208,7 @@ export default function ChatSidebar({open,onClose,covered=false}) {
       <button title="历史对话" aria-pressed={panel==='历史'} {...trigger('历史')}><ComposerModeIcon name="icon-shizhong_3"/></button>
       <button title="对话目录与搜索" aria-pressed={panel==='搜索'} {...trigger('搜索')}><ComposerModeIcon name="icon-sousuo"/></button>
       <button title={detachedChat?'停靠':'弹出独立窗口'} onClick={detachedChat?dockChat:detachChat}>{detachedChat?<DockedIcon/>:<ComposerModeIcon name="icon-xuanfu"/>}</button>
+      <PanelCloseButton label={detachedChat?'关闭 Chat 窗口':'关闭 Chat 侧栏'} onClose={onClose}/>
     </header>
     <div className={current ? "chat-scroll chat-thread personalized-home" : "chat-scroll"} data-theme={theme} data-tauri-drag-region>
       {!current && panel!=='搜索' && panel!=='历史' && <span className="chat-empty-logo" aria-hidden="true"/>}
@@ -207,5 +245,5 @@ export default function ChatSidebar({open,onClose,covered=false}) {
       </footer>
     </form>
     </div>
-  </aside>,host)}</>;
+  </aside>,mount)}</>;
 }

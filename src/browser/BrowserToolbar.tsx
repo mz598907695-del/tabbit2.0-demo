@@ -15,6 +15,11 @@ const bookmarks: { label: string; folder?: boolean; site?: string }[] = [
   { label: "purposetalent", site: "purposetalent" }, { label: "trickle", site: "trickle" },
   { label: "Grok", site: "grok" }, { label: "Claude", site: "claude" },
 ];
+
+export function ChatButton({chatOpen,onChat}: {chatOpen:boolean; onChat:()=>void}) {
+  return <button className="chat-button" aria-label={chatOpen?"关闭对话面板":"Chat"} aria-expanded={chatOpen} onClick={onChat}><span className="chat-button-icon" aria-hidden="true"/><span>Chat</span></button>;
+}
+
 export default function WindowToolbar({ chatOpen,onChat,isNewTab, tabId, leading, showBookmarks = true }: { chatOpen:boolean; onChat:()=>void; isNewTab: boolean; tabId: string; leading?:React.ReactNode; showBookmarks?:boolean }) {
   const { plan, selectedSpace } = useContext(SpaceContext);
   const tools = useToolbarPanel();
@@ -116,7 +121,7 @@ export default function WindowToolbar({ chatOpen,onChat,isNewTab, tabId, leading
           <button ref={moreButtonRef} className="toolbar-icon-button" aria-label="更多" aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => { setProfileOpen(false); setIdeasOpen(false); setMoreOpen(open => !open); }}><IconFont name="dian_shenglvehao"/></button>
         </div>
         <button ref={ideasButtonRef} className="toolbar-icon-button" aria-label="妙招" aria-haspopup="dialog" aria-expanded={ideasOpen} onClick={() => { setProfileOpen(false); setMoreOpen(false); setIdeasOpen(open => !open); }}><IconFont name="dengpao_xiangfa"/></button>
-        <button className="chat-button" aria-label={chatOpen?"关闭对话面板":"Chat"} aria-expanded={chatOpen} onClick={onChat}><span className="chat-button-icon" aria-hidden="true"/><span>Chat</span></button>
+        <ChatButton chatOpen={chatOpen} onChat={onChat}/>
       </div>
       {tools.panel(address)}
       {profileOpen && profileButtonRef.current && <ToolbarMenu kind="profile" anchor={profileButtonRef.current} onClose={() => setProfileOpen(false)}/>}

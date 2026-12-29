@@ -1,5 +1,5 @@
 // Only this desktop release shows the tour, including fresh installations.
-export const guideVersion = '0.1.25';
+export const guideVersion = '2.8.0';
 export const guideSlides = [
   { title:'一眼看全所有空间', description:'按 ⌥ S 打开空间总览，点击缩略图，就能切换到对应的空间。' },
   { title:'全新的左右布局', description:'地址栏和收藏栏移入右侧内容区，\n与网页连成一体。' },

@@ -1,3 +1,22 @@
+/* Shared by the customization panel and Chat, including standalone windows. */
+button.overlay-panel-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  color: var(--nine-color-text-title);
+  background: transparent;
+  cursor: pointer;
+}
+button.overlay-panel-close:hover {
+  background: var(--nine-color-fill-layer-strong);
+}
+
 @scope (.personalized-home) {
 .theme-panel,
 .demo-dialog {
@@ -104,30 +123,16 @@
   margin-left: -8px;
   padding: 8px;
 }
-.theme-panel .overlay-panel-back {
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-}
-.theme-panel .overlay-panel-close {
-  flex: 0 0 32px;
-}
 .theme-panel .overlay-icon-button {
   width: 28px;
   height: 28px;
   color: var(--text, #242424);
 }
-.theme-panel .overlay-panel-close,
 .theme-panel .overlay-panel-back {
+  flex: 0 0 32px;
   width: 32px;
   height: 32px;
   border-radius: 10px;
-}
-.theme-panel .overlay-panel-close {
-  border: 0;
-}
-.theme-panel .overlay-panel-back {
   border: .5px solid var(--nine-color-border-alpha-regular);
   color: var(--nine-color-text-title);
   background: transparent;
@@ -136,7 +141,6 @@
   width: 16px;
   height: 16px;
 }
-.theme-panel .overlay-panel-close:hover,
 .theme-panel .overlay-panel-back:hover {
   background: var(--nine-color-fill-layer-strong);
 }

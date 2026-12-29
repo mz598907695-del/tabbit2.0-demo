@@ -20,6 +20,19 @@ export function defaultSpaceGlass(spaceId:string) {
   return themedGlassSettings(spaces[spaceId]?.color || baseGlassSettings.color);
 }
 
+// A new space can reuse a previous session's numeric ID. Give it its own
+// color mode and controls before switching, without changing any other space.
+export function initializeNewSpaceTheme(storage:DemoStorage, spaceId:string, color:string) {
+  const controls = { opacity:20, strength:80 };
+  storage.setItem('tabbit-color-window-appearance-v1:' + spaceId, 'light');
+  storage.setItem('tabbit-glass-theme:' + spaceId, 'light');
+  storage.setItem('tabbit-glass-theme-source:' + spaceId, 'color');
+  storage.setItem('tabbit-glass-theme-appearance:' + spaceId, 'light');
+  storage.setItem('tabbit-glass-space:' + spaceId, JSON.stringify(themedGlassSettings(color, controls.opacity)));
+  storage.setItem('tabbit-glass-tint:' + spaceId, String(controls.opacity));
+  storage.setItem(fillKey(FILL_CONTROLS_KEY, spaceId), JSON.stringify(controls));
+}
+
 function savedObject(value:string|null) {
   try {
     const data = JSON.parse(value ?? '{}');

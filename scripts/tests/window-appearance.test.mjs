@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { readSpaceAppearance } from '../../src/personalized-home-2-0/themes/space-appearance-values.js';
 
 function modules(host = {}) {
   const cache = new Map();
@@ -156,6 +157,36 @@ test('fresh packages start in dark gray with the widget board hidden',()=>{
   assert.equal(preferences.theme,'dark');
   assert.equal(preferences.theme,captured.theme);
   assert.equal(preferences.appearance,captured.appearance);
+});
+
+test('new spaces start light at 20% opacity and 80% saturation even with dark or reused settings', () => {
+  const store = storage({
+    'tabbit-color-window-appearance-v1':'dark',
+    'tabbit-window-fill-controls-v2':'{"opacity":75,"strength":5}',
+    'tabbit-glass-theme-source:1':'gallery',
+    'tabbit-glass-theme:1':'wallpaper-example',
+    'tabbit-glass-theme-appearance:1':'dark',
+    'tabbit-color-window-appearance-v1:1':'dark',
+    'tabbit-window-fill-controls-v2:1':'{"opacity":0,"strength":0}',
+  });
+  const load = modules({localStorage:store});
+  const { initializeNewSpaceTheme } = load(resolve('src/demoDefaults.ts'));
+  const fill = load(resolve('src/themeFillPalette.ts'));
+  for (const id of ['1','plan2-2']) {
+    initializeNewSpaceTheme(store, id, '#47b2ff');
+    assert.equal(readSpaceAppearance(store, id, true), 'light');
+    assert.equal(store.getItem('tabbit-glass-theme-source:' + id), 'color');
+    assert.equal(JSON.parse(store.getItem('tabbit-glass-space:' + id)).color, '#47b2ff');
+    assert.equal(fill.readFillControls(id).opacity, 20);
+    assert.equal(fill.resolveFillStrength(id), 80);
+    assert.equal(fill.resolveWallpaperOpacity(id), 100);
+    store.setItem('tabbit-glass-theme-source:' + id, 'gallery');
+    store.setItem('tabbit-glass-theme-appearance:' + id, 'dark');
+    assert.equal(readSpaceAppearance(store, id), 'dark');
+  }
+  assert.equal(readSpaceAppearance(store, '0'), 'dark');
+  assert.equal(fill.readFillControls('0').opacity, 75);
+  assert.equal(fill.resolveFillStrength('0'), 5);
 });
 
 test('launch preset covers both plans once, keeping unrelated preferences and later edits',()=>{

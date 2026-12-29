@@ -15,6 +15,7 @@ type Props = { canEdit:boolean; canClean:boolean; undoCount:number; onAction:(ac
 
 export default function OverviewToolbar({canEdit, canClean, undoCount, onAction}:Props) {
   const [native, setNative] = useState(() => isTauri() && navigator.platform.startsWith('Mac'));
+  const bar = useRef<HTMLDivElement>(null);
   const handler = useRef(onAction);
   handler.current = onAction;
   const items = useMemo(() => {
@@ -48,13 +49,14 @@ export default function OverviewToolbar({canEdit, canClean, undoCount, onAction}
 
   useLayoutEffect(() => {
     if (!native) return;
+    // AppKit uses the same vertical bounds as the web toolbar and Chat.
     const frame = requestAnimationFrame(() => {
-      void invoke('overview_toolbar', {items}).catch(() => setNative(false));
+      const {top, height} = bar.current!.getBoundingClientRect();
+      void invoke('overview_toolbar', {items, layout:[top, height, innerWidth]}).catch(() => setNative(false));
     });
     return () => cancelAnimationFrame(frame);
   }, [native, items]);
 
-  if (native) return null;
   const renderButton = ({action, label, disabled}:typeof items[number]) => {
     const Icon = buttons[action].icon;
     return <button key={action} type="button" disabled={disabled} data-action={action}
@@ -66,12 +68,8 @@ export default function OverviewToolbar({canEdit, canClean, undoCount, onAction}
       {Icon ? <Icon/> : <kbd>Esc</kbd>}{label}
     </button>;
   };
-  return <>
-    <div className="overview-bar overview-toolbar" role="group" aria-label="空间操作">
-      {items.filter(item=>item.action !== 'exit').map(renderButton)}
-    </div>
-    <div className="overview-bar overview-exit">
-      {items.filter(item=>item.action === 'exit').map(renderButton)}
-    </div>
-  </>;
+  return <div ref={bar} className="overview-bar overview-toolbar" role="group" aria-label="空间操作"
+    style={native ? {visibility:'hidden'} : undefined}>
+    {!native && items.map(renderButton)}
+  </div>;
 }

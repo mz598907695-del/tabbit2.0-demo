@@ -14,7 +14,8 @@ export default function VerticalSidebarResizeHandle({ collapsed }: { collapsed:b
     if (!shell) return MIN_WIDTH;
     const panel = shell.querySelector<HTMLElement>('.vertical-workarea > .browser-theme-panel-host');
     const panelOpen = panel?.dataset.open === 'true' && panel.getClientRects().length > 0;
-    const max = Math.max(MIN_WIDTH, Math.min(420, shell.clientWidth - (panelOpen ? 740 : 480)));
+    // Overview sizes the live space independently of the global Chat column.
+    const max = Math.max(MIN_WIDTH, Math.min(420, shell.parentElement!.clientWidth - (panelOpen ? 740 : 480)));
     const next = Math.max(MIN_WIDTH, Math.min(max, value));
     if (shell.style.getPropertyValue('--vertical-sidebar-width') !== `${next}px`) shell.style.setProperty('--vertical-sidebar-width', `${next}px`);
     setMaximum(max); setWidth(next);

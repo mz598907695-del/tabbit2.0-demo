@@ -12,7 +12,13 @@ body[data-space-overview="open"] .glass-surface { background: transparent; box-s
 body[data-space-overview="open"] .glass-surface > :is(.container-fill, .browser-window) { opacity: 0; }
 body[data-space-overview] > :not(#root, .delete-space-dialog[open]),
 body[data-space-overview] > #root > :not(.glass-surface) { visibility: hidden; }
-/* Keep the workbench dots behind both the live window and the thumbnails. */
+/* The live space shrinks into its own thumbnail. The global sidebar stays put. */
+body[data-space-overview] .glass-surface > :is(.container-fill, .browser-window),
+body[data-space-overview] .glass-surface::before,
+.overview-image > .browser-window {
+  width: var(--overview-space-width, 100vw);
+}
+/* Keep the workbench dots behind the space only. */
 body[data-space-overview] .glass-surface::before {
   content: "";
   position: absolute;
@@ -37,47 +43,67 @@ body[data-space-overview="returning"] .glass-surface::before { opacity: 0; }
   overflow: auto;
   overscroll-behavior: contain;
 }
-.space-overview[open] { display: flex; flex-direction: column; }
+.space-overview[open] { display: flex; }
+.overview-stage {
+  display:flex;
+  flex:1;
+  min-width:0;
+  container:overview-stage / inline-size;
+}
+/* Share the browser toolbar's geometry in every tab layout. */
+.space-overview > :is(.chat-button, .overview-bar) {
+  position: fixed;
+  z-index: 2;
+  top: calc(var(--tab-strip-height, 0px) + var(--pane-gap, 0px) + var(--toolbar-inset));
+  height: var(--toolbar-control-height);
+}
+.space-overview > .chat-button { right: calc(var(--pane-gap, 0px) + var(--toolbar-inset)); }
+.space-overview > .chat-mount > .chat-side {
+  --chat-size: min(var(--chat-width), var(--chat-limit));
+  position: sticky;
+  top: var(--chat-inset);
+  margin-top: var(--chat-inset);
+  height: calc(100% - var(--chat-inset));
+  z-index: 1;
+  overscroll-behavior: contain;
+}
+.space-overview .chat-thread .aiw-conversation-scroll { overscroll-behavior: contain; }
 /* Web preview fallback. The Mac app places an AppKit bar above the WebView. */
 .overview-bar {
-  position: fixed;
-  top: 16px;
-  z-index: 2;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 6px;
-  border-radius: 24px;
+  padding: 3px;
+  border-radius: 999px;
   background: var(--nine-color-fill-floating);
   box-shadow: 0 0 0 .5px var(--nine-color-border-alpha-regular), 0 4px 16px #0001;
   backdrop-filter: blur(24px) saturate(150%);
 }
 .overview-toolbar { left: 50%; transform: translateX(-50%); }
-.overview-exit { right: 16px; }
 .overview-bar button {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 12px;
-  height: 32px;
+  padding: 0 9px;
+  height: 100%;
   border-radius: 16px;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
 }
 .overview-bar button:enabled:hover { background: var(--nine-color-fill-layer-strong); }
 .overview-toolbar button:disabled { color: var(--nine-color-text-disabled); }
 .overview-toolbar button:is([data-action="clean"], [data-action="undo"]) {
-  min-width: 128px;
+  min-width: 110px;
   justify-content: center;
 }
 .overview-toolbar svg { width: 15px; height: 15px; }
-.overview-exit kbd {
+.overview-toolbar kbd {
   padding: 0 5px;
   border: 1px solid var(--nine-color-border-alpha-regular);
   border-radius: 5px;
   color: var(--nine-color-text-secondary);
-  font: 500 11px/18px var(--app-font-family);
+  font: 500 11px/16px var(--app-font-family);
 }
 .overview-grid {
   position: relative;
@@ -86,7 +112,7 @@ body[data-space-overview="returning"] .glass-surface::before { opacity: 0; }
   flex-wrap: wrap;
   justify-content: center;
   gap: 54px 32px;
-  width: min(88vw, 1250px);
+  width: min(88%, 1250px);
   margin: auto;
   padding: 84px 0 60px;
 }
@@ -155,7 +181,6 @@ body[data-space-overview="returning"] .glass-surface::before { opacity: 0; }
   opacity: .55;
 }
 .overview-image > .browser-window {
-  width: 100vw;
   height: 100vh;
   transform-origin: top left;
   transform: scale(var(--preview-scale));
@@ -213,7 +238,7 @@ body[data-space-overview="returning"] .glass-surface::before { opacity: 0; }
   line-height: 18px;
 }
 .overview-name img { width: 18px; height: 18px; }
-@media (max-width: 760px) {
+@container overview-stage (max-width: 760px) {
   .overview-grid > button { width: calc((100% - 32px) / 2); }
 }
 .overview-image[data-wallpaper] { will-change: transform; }

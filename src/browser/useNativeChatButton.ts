@@ -2,12 +2,13 @@ import { useLayoutEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { nativeMac } from '../nativeSurfaces';
 
-export function useNativeChatButton(mode: string, covered: boolean) {
+export function useNativeChatButton(mode: string, overview: boolean, chatOpen: boolean) {
+  const selector = overview ? (chatOpen ? null : '.space-overview > .chat-button') : '.address-row .chat-button';
   useLayoutEffect(() => {
-    if (!nativeMac || covered) return;
-    const button = document.querySelector<HTMLButtonElement>('.address-row .chat-button');
-    const row = button?.closest('.address-row');
-    if (!button || !row) return;
+    if (!nativeMac || !selector) return;
+    const button = document.querySelector<HTMLButtonElement>(selector);
+    if (!button) return;
+    const row = button.closest('.address-row');
 
     let active = true;
     let previous = '';
@@ -24,7 +25,7 @@ export function useNativeChatButton(mode: string, covered: boolean) {
     };
     const size = new ResizeObserver(sync);
     size.observe(button);
-    size.observe(row);
+    if (row) size.observe(row);
     const layout = new MutationObserver(sync);
     layout.observe(document.documentElement, { attributes:true, attributeFilter:['data-side-by-side'] });
     window.addEventListener('resize', sync);
@@ -37,5 +38,5 @@ export function useNativeChatButton(mode: string, covered: boolean) {
       button.removeAttribute('data-native');
       void invoke('chat_button', { layout:null }).catch(() => {});
     };
-  }, [mode, covered]);
+  }, [mode, selector]);
 }

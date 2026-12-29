@@ -2,9 +2,7 @@
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
 
-static const CGFloat barHeight = 44;
-static const CGFloat barPadding = 6;
-static const CGFloat topInset = 16;
+static const CGFloat barPadding = 3;
 
 // AppKit's standard toolbar bezel follows the intrinsic label size, even
 // when the stack allocates a taller hit area. Paint the entire hit area.
@@ -13,7 +11,7 @@ static const CGFloat topInset = 16;
 @end
 
 @implementation TBOverviewButton
-// Ignore symbol-specific optical insets when sizing the 32pt hover capsule.
+// Ignore symbol-specific optical insets when sizing the hover capsule.
 - (NSEdgeInsets)alignmentRectInsets { return NSEdgeInsetsMake(0, 0, 0, 0); }
 
 - (instancetype)initWithFrame:(NSRect)frame {
@@ -66,7 +64,7 @@ static const CGFloat topInset = 16;
     [self.owner evaluateJavaScript:script completionHandler:nil];
 }
 
-- (void)addItem:(NSDictionary *)item {
+- (void)addItem:(NSDictionary *)item height:(CGFloat)height {
     NSString *action = item[@"action"];
     BOOL exit = [action isEqualToString:@"exit"];
     NSString *title = exit ? [@"Esc  " stringByAppendingString:item[@"label"]] : item[@"label"];
@@ -79,7 +77,7 @@ static const CGFloat topInset = 16;
     button.bordered = NO;
     [(NSButtonCell *)button.cell setHighlightsBy:NSContentsCellMask];
     button.contentTintColor = [item[@"disabled"] boolValue] ? NSColor.disabledControlTextColor : NSColor.labelColor;
-    button.font = [NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
+    button.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
     button.enabled = ![item[@"disabled"] boolValue];
     if (exit) {
         button.keyEquivalent = @"\033";
@@ -90,14 +88,17 @@ static const CGFloat topInset = 16;
         button.imageHugsTitle = YES;
     }
     [self addArrangedSubview:button];
-    CGFloat width = ceil(button.fittingSize.width) + 20;
-    if ([action isEqual:@"clean"] || [action isEqual:@"undo"]) width = MAX(120, width);
+    CGFloat width = ceil(button.fittingSize.width) + 18;
+    if ([action isEqual:@"clean"] || [action isEqual:@"undo"]) width = MAX(110, width);
     [button.widthAnchor constraintEqualToConstant:width].active = YES;
-    [button.heightAnchor constraintEqualToConstant:barHeight - 2 * barPadding].active = YES;
+    [button.heightAnchor constraintEqualToConstant:height - 2 * barPadding].active = YES;
 }
 @end
 
-static NSView *installOverviewBar(WKWebView *owner, NSArray *actions, BOOL exitOnly) {
+static NSView *installOverviewBar(WKWebView *owner, NSArray *actions, const double *layout) {
+    CGFloat scale = NSWidth(owner.bounds) / layout[2];
+    CGFloat topInset = layout[0] * scale;
+    CGFloat barHeight = layout[1] * scale;
     TBOverviewToolbar *controls = [TBOverviewToolbar new];
     controls.owner = owner;
     controls.orientation = NSUserInterfaceLayoutOrientationHorizontal;
@@ -106,10 +107,8 @@ static NSView *installOverviewBar(WKWebView *owner, NSArray *actions, BOOL exitO
     controls.edgeInsets = NSEdgeInsetsMake(barPadding, barPadding, barPadding, barPadding);
     controls.detachesHiddenViews = NO;
     [controls setAccessibilityRole:NSAccessibilityToolbarRole];
-    [controls setAccessibilityLabel:exitOnly ? @"退出空间总览" : @"空间操作"];
-    for (NSDictionary *item in actions) {
-        if ([item[@"action"] isEqualToString:@"exit"] == exitOnly) [controls addItem:item];
-    }
+    [controls setAccessibilityLabel:@"空间操作"];
+    for (NSDictionary *item in actions) [controls addItem:item height:barHeight];
 
     NSView *bar;
     if (@available(macOS 26.0, *)) {
@@ -133,8 +132,7 @@ static NSView *installOverviewBar(WKWebView *owner, NSArray *actions, BOOL exitO
     bar.translatesAutoresizingMaskIntoConstraints = NO;
     [owner.superview addSubview:bar positioned:NSWindowAbove relativeTo:owner];
     [NSLayoutConstraint activateConstraints:@[
-        exitOnly ? [bar.trailingAnchor constraintEqualToAnchor:owner.trailingAnchor constant:-topInset]
-                 : [bar.centerXAnchor constraintEqualToAnchor:owner.centerXAnchor],
+        [bar.centerXAnchor constraintEqualToAnchor:owner.centerXAnchor],
         [bar.topAnchor constraintEqualToAnchor:owner.topAnchor constant:topInset],
         [bar.widthAnchor constraintEqualToConstant:ceil(controls.fittingSize.width)],
         [bar.heightAnchor constraintEqualToConstant:barHeight],
@@ -142,26 +140,18 @@ static NSView *installOverviewBar(WKWebView *owner, NSArray *actions, BOOL exitO
     return bar;
 }
 
-void tabbit_overview_toolbar(void *pointer, const char *items) {
-    static char toolbarKey, exitKey;
+void tabbit_overview_toolbar(void *pointer, const char *items, const double *layout) {
+    static char toolbarKey;
     WKWebView *owner = (__bridge WKWebView *)pointer;
     NSView *toolbar = objc_getAssociatedObject(owner, &toolbarKey);
-    NSView *exitBar = objc_getAssociatedObject(owner, &exitKey);
     [toolbar removeFromSuperview];
-    if (!items || !owner.superview) {
-        [exitBar removeFromSuperview];
+    if (!items || !layout || layout[2] <= 0 || !owner.superview) {
         objc_setAssociatedObject(owner, &toolbarKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(owner, &exitKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
     }
 
     NSData *data = [NSData dataWithBytes:items length:strlen(items)];
     NSArray *actions = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-    // Keep the exit control in place while the center bar swaps clean and undo.
-    if (!exitBar) {
-        exitBar = installOverviewBar(owner, actions, YES);
-        objc_setAssociatedObject(owner, &exitKey, exitBar, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    toolbar = installOverviewBar(owner, actions, NO);
+    toolbar = installOverviewBar(owner, actions, layout);
     objc_setAssociatedObject(owner, &toolbarKey, toolbar, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
