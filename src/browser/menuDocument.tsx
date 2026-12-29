@@ -23,6 +23,7 @@ import './menuDocument.css';
 declare const webkit:{messageHandlers:{menu:{postMessage:(action:MenuAction|'notifications')=>void}}};
 // The isolated WebKit document cannot load public assets by root-relative URLs.
 const siteImages = import.meta.glob<string>('../../public/site-icons/*.png', { eager:true, query:'?inline', import:'default' });
+const fileImages = import.meta.glob<string>('../../public/file-icons/*.svg', { eager:true, query:'?inline', import:'default' });
 const root = createRoot(document.getElementById('menu')!);
 const send = (action:MenuAction) => webkit.messageHandlers.menu.postMessage(action);
 const onClose = () => send('close');
@@ -64,7 +65,10 @@ Object.assign(window, {renderMenu(data:MenuData, dark:boolean) {
   const host = document.getElementById('menu')!;
   host.classList.toggle('personalized-home', data.kind === 'notifications' || data.kind === 'model' || data.kind === 'chatSettings' || data.kind === 'approval');
   host.dataset.theme = dark ? 'dark' : 'light';
-  if (data.kind === 'tabs') document.documentElement.style.setProperty('--workspace-favicon', data.iconColor);
+  if (data.kind === 'tabs') {
+    document.documentElement.style.setProperty('--workspace-favicon', data.iconColor);
+    for (const tab of data.tabs) if (tab.fileIcon) tab.fileIcon = fileImages['../../public'+tab.fileIcon];
+  }
   flushSync(()=>root.render(<Content data={data}/>));
   const menu = document.querySelector<HTMLElement>('.dropdown-panel,.dropdown-surface')!;
   if (data.kind === 'chatHistory') return Math.ceil(menu.getBoundingClientRect().height);

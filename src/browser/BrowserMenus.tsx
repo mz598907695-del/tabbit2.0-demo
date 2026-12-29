@@ -11,7 +11,7 @@ import SpaceMenu from './SpaceMenu';
 import TabListMenu from './TabListMenu';
 import { actionIcons } from './actionIcons';
 import ChoiceMenu from './ChoiceMenu';
-import type { MenuAction, MenuData } from './menuTypes';
+import type { MenuAction, MenuData, TabListData } from './menuTypes';
 
 let sequence = 0;
 
@@ -88,7 +88,7 @@ export function BrowserSpaceMenu(props:Omit<ComponentProps<typeof SpaceMenu>, 'h
 }
 
 export function BrowserTabList({ anchor, tabs, selectedTab, onSelect, onClose }: {
-  anchor: HTMLElement | null; tabs: {id:string; title:string}[]; selectedTab:string;
+  anchor: HTMLElement | null; tabs: TabListData['tabs']; selectedTab:string;
   onSelect:(id:string)=>void; onClose:()=>void;
 }) {
   const iconColor = getComputedStyle(document.documentElement).getPropertyValue('--workspace-favicon').trim();

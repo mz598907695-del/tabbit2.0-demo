@@ -1,14 +1,18 @@
 import {invoke} from '@tauri-apps/api/core';
+import {TauriEvent} from '@tauri-apps/api/event';
+import {getCurrentWebview} from '@tauri-apps/api/webview';
 import {useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {nativeMac} from '../nativeSurfaces';
 import {SpaceContext} from './SpaceContext';
 import {INTERNAL_TAB_EVENT, isNewTabId} from './tabs-data';
-import {websiteURL} from './siteAddress';
+import {localFileURL, websiteURL} from './siteAddress';
+import {fileIcon} from './fileIcon';
 import {TabFavicon} from './BrowserIcons';
 
 type Page = {
   key:string; url:string; title:string; icon?:string; loading?:boolean;
   back?:boolean; forward?:boolean; error?:boolean; secureFailure?:boolean; home?:boolean;
+  fileError?:string;
 };
 type Pages = Record<string,Page>;
 let pages:Pages = {};
@@ -81,22 +85,31 @@ export function useWebTabs(spaceId?:number, planId?:string) {
     update(key);
     void command(key,'close');
   }
-  function navigate(id:string, address:string, newTab=false) {
-    const url = websiteURL(address);
-    if (!url) return false;
-    if (!nativeMac) {
-      window.open(url,'_blank','noopener,noreferrer');
-      return true;
-    }
-    if (newTab || !id || !isNewTabId(id)) {
+  function load(id:string, url:string, newTab:boolean) {
+    const local = url.startsWith('file:');
+    const current = pages[scope+id];
+    // Keep file permissions and normal web history in separate native views.
+    if (newTab || !id || !isNewTabId(id) || (current && !current.home && (local || current.url.startsWith('file:')))) {
       id = crypto.randomUUID();
       window.dispatchEvent(new CustomEvent(INTERNAL_TAB_EVENT,{detail:{id}}));
     }
     const key = scope+id;
-    const item = {key,url,title:new URL(url).host,loading:true,error:false};
-    void command(key,'load',{url,store:profile(scope,space===0),fromHome:!!pages[key]?.home});
-    update(key,item);
+    const title = local ? fileName(url) : new URL(url).host;
+    if (local) void command(key,'loadFile',{url});
+    else void command(key,'load',{url,store:profile(scope,space===0),fromHome:!!pages[key]?.home});
+    update(key,{key,url,title,loading:true,error:false});
     return true;
+  }
+  function navigate(id:string, address:string, newTab=false) {
+    const url = websiteURL(address);
+    if (!url) return false;
+    if (nativeMac) return load(id,url,newTab);
+    window.open(url,'_blank','noopener,noreferrer');
+    return true;
+  }
+  function openFile(id:string, path:string, newTab=false) {
+    const url = localFileURL(path);
+    return !!url && nativeMac && load(id,url,newTab);
   }
   function control(id:string, action:'back'|'forward'|'reload') {
     const page = get(id);
@@ -106,11 +119,21 @@ export function useWebTabs(spaceId?:number, planId?:string) {
     if (action==='reload' && page.error) update(page.key,{...page,error:false,loading:true});
     void command(page.key,action);
   }
-  return {get,visible,close,navigate,control};
+  return {get,visible,close,navigate,openFile,control};
+}
+
+function fileName(url:string) {
+  return decodeURIComponent(new URL(url).pathname.split('/').pop() || '本地文件');
+}
+
+export function localTabIcon(page?:Page) {
+  return page?.url.startsWith('file:') ? fileIcon(page.url) : undefined;
 }
 
 export function SiteIcon({id, page}:{id:string;page?:Page}) {
   if (!page) return <TabFavicon id={id}/>;
+  const file = localTabIcon(page);
+  if (file) return <img className="tab-icon" src={file} alt="" draggable={false}/>;
   const src = page.icon && websiteURL(page.icon);
   return <WebsiteFavicon key={src} src={src}/>;
 }
@@ -126,6 +149,34 @@ function WebsiteFavicon({src}:{src?:string|null}) {
 
 export function useBrowserNavigation(tab:string,plan:string,selectedSpace:number) {
   const tabs = useWebTabs(selectedSpace,plan);
+  const openFile = useRef(tabs.openFile);
+  openFile.current = tabs.openFile;
+  useEffect(()=>{
+    if (!nativeMac) return;
+    const pick = ()=>{ if (!document.querySelector('dialog[open]:not(.space-overview)')) void command('','pickFiles'); };
+    const openFiles = (urls:string[])=>{
+      if (!Array.isArray(urls) || !urls.length) return;
+      for (const url of urls) openFile.current('',url,true);
+      document.querySelector('dialog.space-overview[open]')?.dispatchEvent(new Event('cancel',{cancelable:true}));
+    };
+    const files = (event:Event)=>openFiles((event as CustomEvent<string[]>).detail);
+    // With Tauri's unstable feature the shell is a child WebView. Its drops
+    // target the WebView, not the window. macOS reports positions in points.
+    type Drop = {paths:string[]; position:{x:number;y:number}};
+    const unlisten = getCurrentWebview().listen<Drop>(TauriEvent.DRAG_DROP,({payload})=>{
+      if (!payload.paths.length || document.querySelector('dialog[open]:not(.space-overview)')) return;
+      const target = document.elementFromPoint(payload.position.x,payload.position.y);
+      if (target?.closest('input[type=file],.chat-composer,.tb-composer-plus,.theme-panel,.board-library-import-card')) return;
+      openFiles(payload.paths);
+    });
+    window.addEventListener('tabbit-pick-files',pick);
+    window.addEventListener('tabbit-local-files',files);
+    return ()=>{
+      window.removeEventListener('tabbit-pick-files',pick);
+      window.removeEventListener('tabbit-local-files',files);
+      void unlisten.then(stop=>stop());
+    };
+  },[]);
   useLayoutEffect(()=>{
     if (!nativeMac) return;
     const site = (event:Event)=>{
@@ -173,7 +224,7 @@ export function useBrowserNavigation(tab:string,plan:string,selectedSpace:number
           window.dispatchEvent(new Event('tabbit-close-tab'));
         return;
       }
-      if (websiteURL(data.url)) update(data.key,{...page,...data});
+      if (page.url.startsWith('file:') ? localFileURL(data.url) : websiteURL(data.url)) update(data.key,{...page,...data});
     };
     const open = (event:Event)=>{
       if (tabs.navigate('', (event as CustomEvent<string>).detail,true)) event.preventDefault();
@@ -262,8 +313,8 @@ export function WebPage({page,covered}:{page:Page;covered:boolean}) {
   return <div ref={ref} style={{flex:1,position:'relative',display:'grid',placeItems:'center'}}>
     <img hidden alt="" style={{position:'absolute',inset:0,width:'100%',height:'100%'}}/>
     {page.error && <div role="alert" style={{textAlign:'center'}}>
-      <p>{page.secureFailure ? '无法建立安全连接' : '无法打开网页'}</p>
-      <p>{new URL(page.url).hostname}</p>
+      <p>{page.url.startsWith('file:') ? page.fileError || '无法打开本地文件' : page.secureFailure ? '无法建立安全连接' : '无法打开网页'}</p>
+      <p>{page.url.startsWith('file:') ? fileName(page.url) : new URL(page.url).hostname}</p>
       <button style={{color:'inherit',padding:'6px 16px',borderRadius:18,background:'var(--color-fill-a3)',border:0,cursor:'pointer'}} onClick={()=>command(page.key,'reload')}>重试</button>
     </div>}
   </div>;

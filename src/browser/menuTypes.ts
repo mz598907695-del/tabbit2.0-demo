@@ -2,7 +2,7 @@ import type { Mode } from './types';
 
 export type TabListData = {
   kind:'tabs';
-  tabs:{id:string; title:string}[];
+  tabs:{id:string; title:string; fileIcon?:string}[];
   selectedTab:string;
   iconColor:string;
 };

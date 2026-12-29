@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Puzzle} from 'lucide-react';
+import {nativeMac} from '../nativeSurfaces';
 import {Popover} from './BrowserMenus';
 import {extensions, ToolbarPanel, type ToolData} from './ToolbarPanels';
 import type {MenuAction} from './menuTypes';
@@ -50,7 +51,9 @@ export default function BrowserExtensions({tools}:{tools:ReturnType<typeof useTo
   return <div className="toolbar-extensions" data-tauri-drag-region role="group" aria-label="插件">
     {tools.pins.map(id=>{
       const [name,icon]=extensions[id];
-      return <button key={id} type="button" className="toolbar-icon-button" aria-label={name} title={name} onClick={e=>tools.toggle(e.currentTarget,'extensions')}>
+      const filePicker = nativeMac && name==='本地文件';
+      return <button key={id} type="button" className="toolbar-icon-button" aria-label={name} title={filePicker?'打开本地文件 (⌘O)':name}
+        onClick={e=>filePicker ? window.dispatchEvent(new Event('tabbit-pick-files')) : tools.toggle(e.currentTarget,'extensions')}>
         <img src={icon} alt="" width="16" height="16" draggable="false"/>
       </button>
     })}

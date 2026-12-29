@@ -12,7 +12,18 @@ static BOOL isEmptyPopup(NSURL *url) {
     return !url.absoluteString.length || [url.absoluteString isEqual:@"about:blank"];
 }
 
+// Keep all untrusted titles, links and filenames out of executable source.
+static void sendBrowserEvent(WKWebView *owner, NSString *name, id payload) {
+    NSData *json = [NSJSONSerialization dataWithJSONObject:payload options:NSJSONWritingFragmentsAllowed error:nil];
+    if (!json) return;
+    NSString *script = [NSString stringWithFormat:
+        @"window.dispatchEvent(new CustomEvent('%@',{detail:JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('%@'),c=>c.charCodeAt(0))))}))",
+        name, [json base64EncodedStringWithOptions:0]];
+    [owner evaluateJavaScript:script completionHandler:nil];
+}
+
 #import "browser_download.h"
+#import "browser_files.h"
 
 // The desktop versions of Jike and WhatsApp check Safari's product version,
 // which isn't the AppleWebKit build number in WKWebView's default user agent.
@@ -69,6 +80,8 @@ static WKWebsiteDataStore *profileStore(NSUUID *identifier) {
 @property(nonatomic,strong) NSView *clip;
 @property(nonatomic,copy) NSString *key;
 @property(nonatomic,strong) NSURL *requested;
+@property(nonatomic,strong) NSURL *fileAccess;
+@property(nonatomic,copy) NSString *fileError;
 @property(nonatomic,strong) NSURL *failed;
 // A provisional failure is displayed by the shell and never enters WebKit's list.
 @property(nonatomic,strong) WKBackForwardListItem *failureParent;
@@ -104,7 +117,9 @@ static NSMutableDictionary<NSString *,TBWebsite *> *browserPages(WKWebView *owne
     _key = key;
     _clip = [[NSView alloc] initWithFrame:NSMakeRect(0,0,900,600)];
     _clip.wantsLayer = YES;
-    _web = [[WKWebView alloc] initWithFrame:_clip.bounds configuration:config];
+    TBPageWebView *view = [[TBPageWebView alloc] initWithFrame:_clip.bounds configuration:config];
+    view.shell = owner;
+    _web = view;
     _web.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     _web.navigationDelegate = self;
     _web.UIDelegate = self;
@@ -136,13 +151,7 @@ static NSMutableDictionary<NSString *,TBWebsite *> *browserPages(WKWebView *owne
     if (!self.owner) return;
     NSMutableDictionary *payload = [detail mutableCopy];
     payload[@"key"] = self.key;
-    NSData *json = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
-    if (!json) return;
-    // Keep all untrusted titles, links and metadata out of executable source.
-    NSString *script = [NSString stringWithFormat:
-        @"window.dispatchEvent(new CustomEvent('tabbit-site',{detail:JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('%@'),c=>c.charCodeAt(0))))}))",
-        [json base64EncodedStringWithOptions:0]];
-    [self.owner evaluateJavaScript:script completionHandler:nil];
+    sendBrowserEvent(self.owner, @"tabbit-site", payload);
 }
 
 - (BOOL)atFailureParent {
@@ -159,8 +168,9 @@ static NSMutableDictionary<NSString *,TBWebsite *> *browserPages(WKWebView *owne
         page.pending = NO;
         WKWebView *web = page.web;
         NSURL *url = page.failed ?: web.URL ?: page.requested;
-        if (!isWebsite(url)) return;
-        NSString *title = !page.failed && web.title.length ? web.title : url.host;
+        if (!isWebsite(url) && !(page.requested.isFileURL && url.isFileURL)) return;
+        NSString *fallback = url.isFileURL ? url.lastPathComponent : url.host;
+        NSString *title = !page.failed && web.title.length ? web.title : fallback;
         BOOL atParent = page.atFailureParent;
         if (page.failureParent && !atParent && ![web.backForwardList.forwardList containsObject:page.failureParent]) {
             // A new branch superseded the failed URL, including history.pushState.
@@ -171,8 +181,28 @@ static NSMutableDictionary<NSString *,TBWebsite *> *browserPages(WKWebView *owne
                      @"back":@(web.canGoBack || (atParent && page.failed)),
                      @"forward":@(atParent ? page.retryForward != nil : web.canGoForward),
                      @"loading":@(web.loading), @"secureFailure":@(page.secureFailure), @"error":page.failed ? @YES : @NO,
+                     @"fileError":page.fileError ?: @"",
                      @"icon":(web.loading || page.failed) ? @"" : page.icon ?: @""}];
     });
+}
+
+- (void)loadFile:(NSURL *)url {
+    // Resolve aliases at load time (including retry) so the URL and WebKit's
+    // read grant agree even for paths such as /private/tmp and /tmp.
+    NSURLComponents *parts = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
+    parts.path = url.URLByResolvingSymlinksInPath.path;
+    url = parts.URL;
+    self.requested = url;
+    self.fileAccess = fileReadAccess(url);
+    self.failed = nil;
+    self.fileError = nil;
+    if (!self.fileAccess) {
+        self.failed = url;
+        self.fileError = @"文件不存在、无法读取或是文件夹";
+        [self report];
+        return;
+    }
+    [self.web loadFileURL:url allowingReadAccessToURL:self.fileAccess];
 }
 - (void)observeValueForKeyPath:(NSString *)path ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
     [self report];
@@ -254,6 +284,18 @@ static NSMutableDictionary<NSString *,TBWebsite *> *browserPages(WKWebView *owne
 - (void)webView:(WKWebView *)web decidePolicyForNavigationAction:(WKNavigationAction *)action
  decisionHandler:(void (^)(WKNavigationActionPolicy))decide {
     NSURL *url = action.request.URL;
+    if (self.requested.isFileURL) {
+        BOOL local = canNavigateFile(url,self.fileAccess);
+        BOOL link = action.navigationType == WKNavigationTypeLinkActivated && self.clip.superview;
+        if (link && isWebsite(url) && (!action.targetFrame || action.targetFrame.mainFrame))
+            sendBrowserEvent(self.owner, @"tabbit-open-website", url.absoluteString);
+        else if (link && local && !action.targetFrame)
+            sendLocalFiles(self.owner, @[url]);
+        BOOL embedded = action.targetFrame && !action.targetFrame.mainFrame &&
+            [@[@"about",@"data",@"blob"] containsObject:url.scheme.lowercaseString];
+        decide((local && action.targetFrame) || embedded ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+        return;
+    }
     if (@available(macOS 11.3, *)) {
         if (shouldDownloadAction(action)) {
             decide(web.window ? WKNavigationActionPolicyDownload : WKNavigationActionPolicyCancel);
@@ -294,6 +336,13 @@ static NSMutableDictionary<NSString *,TBWebsite *> *browserPages(WKWebView *owne
 
 - (void)webView:(WKWebView *)web decidePolicyForNavigationResponse:(WKNavigationResponse *)response
     decisionHandler:(void (^)(WKNavigationResponsePolicy))decide {
+    if (self.requested.isFileURL && response.isForMainFrame && !response.canShowMIMEType) {
+        self.failed = response.response.URL;
+        self.fileError = @"暂不支持预览此文件格式";
+        [self report];
+        decide(WKNavigationResponsePolicyCancel);
+        return;
+    }
     if (@available(macOS 11.3, *)) {
         if (shouldDownloadResponse(response)) {
             decide(self.downloadWindow ? WKNavigationResponsePolicyDownload : WKNavigationResponsePolicyCancel);
@@ -336,6 +385,11 @@ static NSMutableDictionary<NSString *,TBWebsite *> *browserPages(WKWebView *owne
 
 - (void)webView:(WKWebView *)web didFinishNavigation:(WKNavigation *)navigation {
     NSURL *url = web.URL;
+    if (self.fileAccess && url.isFileURL) {
+        self.requested = url;
+        [self report];
+        return;
+    }
     if (!isWebsite(url)) return;
     self.requested = url;
     [self report];
@@ -357,7 +411,7 @@ static NSMutableDictionary<NSString *,TBWebsite *> *browserPages(WKWebView *owne
     NSURL *url = error.userInfo[NSURLErrorFailingURLErrorKey];
     self.secureFailure = [error.domain isEqual:NSURLErrorDomain] &&
         error.code <= NSURLErrorSecureConnectionFailed && error.code >= NSURLErrorClientCertificateRequired;
-    self.failed = isWebsite(url) ? url : self.requested;
+    self.failed = isWebsite(url) || canNavigateFile(url,self.fileAccess) ? url : self.requested;
     WKBackForwardListItem *current = self.web.backForwardList.currentItem;
     self.failureParent = provisional && ![current.URL isEqual:self.failed] ? current : nil;
     self.retryForward = nil;
@@ -390,6 +444,7 @@ static NSMutableDictionary<NSString *,TBWebsite *> *browserPages(WKWebView *owne
 
 - (void)goForward {
     if (self.retryForward && self.atFailureParent) {
+        if (self.retryForward.isFileURL) { [self loadFile:self.retryForward]; return; }
         [self.web loadRequest:[NSURLRequest requestWithURL:self.retryForward]];
         return;
     }
@@ -471,6 +526,7 @@ void tabbit_browser_page(void *pointer, const char *json) {
     if (![request isKindOfClass:NSDictionary.class]) return;
     NSString *key = request[@"key"], *action = request[@"action"];
     if (![key isKindOfClass:NSString.class] || ![action isKindOfClass:NSString.class]) return;
+    if ([action isEqual:@"pickFiles"]) { pickLocalFiles(owner); return; }
     NSMutableDictionary<NSString *,TBWebsite *> *pages = browserPages(owner);
     TBWebsite *page = pages[key];
     if ([action isEqual:@"close"]) {
@@ -482,14 +538,24 @@ void tabbit_browser_page(void *pointer, const char *json) {
     }
     if ([action isEqual:@"preview"]) { [page preview]; return; }
     if ([action isEqual:@"hide"]) { [page detach]; return; }
-    if ([action isEqual:@"load"]) {
+    if ([action isEqual:@"loadFile"]) {
+        NSURL *url = localFileURL(request[@"url"]);
+        if (!url) return;
+        page.owner = nil;
+        [page detach];
+        WKWebViewConfiguration *configuration = [WKWebViewConfiguration new];
+        configuration.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = NO;
+        pages[key] = page = [[TBWebsite alloc] initWithOwner:owner key:key configuration:configuration];
+        [page loadFile:url];
+    } else if ([action isEqual:@"load"]) {
         if (![request[@"url"] isKindOfClass:NSString.class] || ![request[@"store"] isKindOfClass:NSString.class]) return;
         NSURL *url = [NSURL URLWithString:request[@"url"]];
         NSUUID *store = [[NSUUID alloc] initWithUUIDString:request[@"store"]];
         if (!isWebsite(url) || !store) return;
         // Home belongs to the shell. A new URL entered there replaces the old
         // forward branch, while using the same space's website data store.
-        if (!page || [request[@"fromHome"] isEqual:@YES]) {
+        if (!page || page.requested.isFileURL || [request[@"fromHome"] isEqual:@YES]) {
             page.owner = nil;
             [page detach];
             pages[key] = page = [[TBWebsite alloc] initWithOwner:owner key:key store:store];
@@ -506,7 +572,8 @@ void tabbit_browser_page(void *pointer, const char *json) {
     } else if ([action isEqual:@"back"]) [page goBack];
     else if ([action isEqual:@"forward"]) [page goForward];
     else if ([action isEqual:@"reload"]) {
-        if (page.failed) [page.web loadRequest:[NSURLRequest requestWithURL:page.failed]];
+        if (page.failed.isFileURL) [page loadFile:page.failed];
+        else if (page.failed) [page.web loadRequest:[NSURLRequest requestWithURL:page.failed]];
         else [page.web reload];
     }
 }

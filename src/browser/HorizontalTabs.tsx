@@ -1,4 +1,4 @@
-import {SiteIcon, useWebTabs} from './WebPage';
+import {localTabIcon, SiteIcon, useWebTabs} from './WebPage';
 import TaskTabMotion from './TaskTabMotion';
 import { useSpaceTabs } from './SpaceContext';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -433,7 +433,8 @@ function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }:
       <button className="add-tab" aria-label="新标签页" onClick={addTab}><IconFont name="jiahao"/></button>
     </div><button ref={listAnchor} className="window-chevron" aria-label="所有标签页" aria-expanded={listOpen} onClick={() => setListOpen((open) => !open)}><IconFont name="jiantou-v-xiangxia"/></button>
     {active && listOpen && <BrowserTabList anchor={listAnchor.current} selectedTab={selectedTab}
-      tabs={normalTabs.map(id => ({id, title:titleFor(id)}))} onSelect={setSelectedTab} onClose={() => setListOpen(false)}/>}
+      tabs={normalTabs.map(id => ({id, title:titleFor(id), fileIcon:localTabIcon(websites.visible(id))}))}
+      onSelect={setSelectedTab} onClose={() => setListOpen(false)}/>}
     {dragPreview && <div className={`tab-drag-preview ${draggedTab && isTabGroup(draggedTab) ? "group-drag-preview" : ""}`} style={dragPreview} aria-hidden="true">{draggedTab && isTabGroup(draggedTab) ? <CollapsedBrandContent label={tabGroups[draggedTab].label} color={tabGroups[draggedTab].color}/> : <><SiteIcon id={draggedTab ?? ""} page={websites.visible(draggedTab ?? "")}/><span>{titleFor(draggedTab ?? "")}</span></>}</div>}
   </>;
 }

@@ -421,6 +421,11 @@ pub fn run() {
                         submenu.insert(&update, 1)?;
                         update_item_added = true;
                     }
+                    #[cfg(target_os = "macos")]
+                    if submenu.text()? == "File" {
+                        let open = MenuItem::with_id(app, "open-file", "打开文件…", true, Some("CmdOrCtrl+O"))?;
+                        submenu.insert(&open, 0)?;
+                    }
                     for (index, item) in submenu.items()?.into_iter().enumerate() {
                         if let MenuItemKind::Predefined(predefined) = item {
                             if predefined.text()?.starts_with("Close") {
@@ -435,15 +440,20 @@ pub fn run() {
             app.set_menu(menu)?;
             app.on_menu_event(|app, event| {
                 use tauri::Manager;
-                if event.id().as_ref() == "check-for-updates" {
+                let action = event.id().as_ref();
+                if action == "check-for-updates" {
                     if let Some(window) = app.get_webview_window("main") {
                         let _ = window.eval("window.dispatchEvent(new Event('tabbit-check-for-updates'))");
                     }
                 }
-                if event.id().as_ref() == "close-tab" {
-                    if let Some(window) = app.webview_windows().into_values().find(|w| w.is_focused().unwrap_or(false)) {
-                        let _ = window.eval("window.dispatchEvent(new Event('tabbit-close-tab'))");
-                    }
+                if !matches!(action, "close-tab" | "open-file") { return; }
+                let Some(window) = app.webview_windows().into_values().find(|w| w.is_focused().unwrap_or(false)) else {
+                    return;
+                };
+                if action == "close-tab" {
+                    let _ = window.eval("window.dispatchEvent(new Event('tabbit-close-tab'))");
+                } else if window.label() == "main" || window.label().starts_with("space-") {
+                    let _ = window.eval("window.dispatchEvent(new Event('tabbit-pick-files'))");
                 }
             });
             #[cfg(target_os = "macos")]

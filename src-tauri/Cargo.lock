@@ -3628,7 +3628,7 @@ dependencies = [
 
 [[package]]
 name = "tabbit-2-demo"
-version = "2.8.0"
+version = "2.8.1"
 dependencies = [
  "block2",
  "cc",

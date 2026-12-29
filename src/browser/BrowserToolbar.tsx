@@ -100,12 +100,12 @@ export default function WindowToolbar({ chatOpen,onChat,isNewTab, tabId, leading
             if(event.key!=='Enter') return;
             event.preventDefault();
             const url=resolveAddress(event.currentTarget.value);
-            if(!url) {
-              event.currentTarget.setCustomValidity('请输入网址或搜索关键词');
+            const open = url?.startsWith('file:') ? tabs.openFile : tabs.navigate;
+            if(!url || !open(tabId,url,event.metaKey || event.ctrlKey)) {
+              event.currentTarget.setCustomValidity(url ? '请在 Mac 桌面版中打开本地文件' : '请输入网址、本地文件路径或搜索关键词');
               event.currentTarget.reportValidity();
               return;
             }
-            tabs.navigate(tabId,url,event.metaKey || event.ctrlKey);
             event.currentTarget.blur();
           }} spellCheck={false} autoComplete="off"/>
         <div className="address-field-actions">
