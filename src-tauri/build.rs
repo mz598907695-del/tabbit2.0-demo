@@ -10,6 +10,7 @@ fn main() {
         println!("cargo:rerun-if-changed=src/space_dialog.m");
         println!("cargo:rerun-if-changed=src/overview_toolbar.m");
         println!("cargo:rerun-if-changed=src/browser_page.m");
+        println!("cargo:rerun-if-changed=src/browser_download.h");
         println!("cargo:rerun-if-changed=src/chat_button.m");
         println!("cargo:rerun-if-changed=src/window_buttons.m");
         cc::Build::new()

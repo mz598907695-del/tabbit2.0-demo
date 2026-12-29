@@ -8,6 +8,43 @@ static BOOL isWebsite(NSURL *url) {
            url.host.length && !url.user && !url.password;
 }
 
+static BOOL isEmptyPopup(NSURL *url) {
+    return !url.absoluteString.length || [url.absoluteString isEqual:@"about:blank"];
+}
+
+#import "browser_download.h"
+
+// The desktop versions of Jike and WhatsApp check Safari's product version,
+// which isn't the AppleWebKit build number in WKWebView's default user agent.
+static NSString *safariVersion(void) {
+    static NSString *version;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSURL *app = [NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:@"com.apple.Safari"];
+        NSString *value = app ? [[NSBundle bundleWithURL:app] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] : nil;
+        if ([value isKindOfClass:NSString.class] &&
+            [value rangeOfString:@"^[0-9]+(\\.[0-9]+)*$" options:NSRegularExpressionSearch].location != NSNotFound)
+            version = [value copy];
+    });
+    return version;
+}
+
+static NSString *siteUserAgent(NSURLRequest *request) {
+    NSString *host = request.URL.host.lowercaseString;
+    BOOL needsVersion = [host isEqual:@"web.okjike.com"] || [host isEqual:@"web.whatsapp.com"];
+    if (!needsVersion && ![host isEqual:@"bilibili.com"] && ![host hasSuffix:@".bilibili.com"]) return nil;
+    NSString *agent = [request valueForHTTPHeaderField:@"User-Agent"];
+    if (!agent.length) return nil;
+    // The new request can still carry our previous site's override.
+    NSRange suffix = [agent rangeOfString:@" (Version/[0-9.]+ )?Safari/[0-9.]+$" options:NSRegularExpressionSearch];
+    if (suffix.location != NSNotFound) agent = [agent substringToIndex:suffix.location];
+    NSRange version = [agent rangeOfString:@"(?<=AppleWebKit/)[0-9.]+" options:NSRegularExpressionSearch];
+    if (version.location == NSNotFound) return nil;
+    if (needsVersion && safariVersion())
+        return [agent stringByAppendingFormat:@" Version/%@ Safari/%@", safariVersion(), [agent substringWithRange:version]];
+    return [agent stringByAppendingFormat:@" Safari/%@", [agent substringWithRange:version]];
+}
+
 // Never use the shell's default data store for remote pages.
 static WKWebsiteDataStore *profileStore(NSUUID *identifier) {
     if (@available(macOS 14.0, *)) return [WKWebsiteDataStore dataStoreForIdentifier:identifier];
@@ -23,25 +60,45 @@ static WKWebsiteDataStore *profileStore(NSUUID *identifier) {
 
 @interface TBWebsite : NSObject <WKNavigationDelegate, WKUIDelegate>
 @property(nonatomic,weak) WKWebView *owner;
+@property(nonatomic,weak) TBWebsite *opener;
+@property(nonatomic,weak) NSWindow *dialog;
 @property(nonatomic,strong) WKWebView *web;
 @property(nonatomic,strong) NSView *clip;
 @property(nonatomic,copy) NSString *key;
 @property(nonatomic,strong) NSURL *requested;
 @property(nonatomic,strong) NSURL *failed;
+// A provisional failure is displayed by the shell and never enters WebKit's list.
+@property(nonatomic,strong) WKBackForwardListItem *failureParent;
+@property(nonatomic,strong) NSURL *retryForward;
 @property(nonatomic,copy) NSString *icon;
+@property(nonatomic,copy) NSString *previousHistoryAgent;
 @property(nonatomic) BOOL pending;
 @property(nonatomic) BOOL secureFailure;
 @property(nonatomic,strong) id shortcuts;
 @end
 
+static NSMutableDictionary<NSString *,TBWebsite *> *browserPages(WKWebView *owner) {
+    static char pagesKey;
+    NSMutableDictionary *pages = objc_getAssociatedObject(owner,&pagesKey);
+    if (!pages && owner) {
+        pages = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(owner,&pagesKey,pages,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return pages;
+}
+
 @implementation TBWebsite
 - (instancetype)initWithOwner:(WKWebView *)owner key:(NSString *)key store:(NSUUID *)store {
-    if (!(self = [super init])) return nil;
-    _owner = owner;
-    _key = key;
     WKWebViewConfiguration *config = [WKWebViewConfiguration new];
     config.websiteDataStore = profileStore(store);
     config.preferences.javaScriptCanOpenWindowsAutomatically = NO;
+    return [self initWithOwner:owner key:key configuration:config];
+}
+
+- (instancetype)initWithOwner:(WKWebView *)owner key:(NSString *)key configuration:(WKWebViewConfiguration *)config {
+    if (!(self = [super init])) return nil;
+    _owner = owner;
+    _key = key;
     _clip = [[NSView alloc] initWithFrame:NSMakeRect(0,0,900,600)];
     _clip.wantsLayer = YES;
     _web = [[WKWebView alloc] initWithFrame:_clip.bounds configuration:config];
@@ -56,6 +113,7 @@ static WKWebsiteDataStore *profileStore(NSUUID *identifier) {
 }
 
 - (void)detach {
+    if (self.dialog.sheetParent) [self.dialog.sheetParent endSheet:self.dialog returnCode:NSModalResponseCancel];
     if (self.shortcuts) [NSEvent removeMonitor:self.shortcuts];
     self.shortcuts = nil;
     [self.clip removeFromSuperview];
@@ -84,6 +142,10 @@ static WKWebsiteDataStore *profileStore(NSUUID *identifier) {
     [self.owner evaluateJavaScript:script completionHandler:nil];
 }
 
+- (BOOL)atFailureParent {
+    return self.failureParent && self.web.backForwardList.currentItem == self.failureParent;
+}
+
 - (void)report {
     if (self.pending) return;
     self.pending = YES;
@@ -96,33 +158,176 @@ static WKWebsiteDataStore *profileStore(NSUUID *identifier) {
         NSURL *url = page.failed ?: web.URL ?: page.requested;
         if (!isWebsite(url)) return;
         NSString *title = !page.failed && web.title.length ? web.title : url.host;
+        BOOL atParent = page.atFailureParent;
+        if (page.failureParent && !atParent && ![web.backForwardList.forwardList containsObject:page.failureParent]) {
+            // A new branch superseded the failed URL, including history.pushState.
+            page.failureParent = nil;
+            page.retryForward = nil;
+        }
         [page emit:@{@"url":url.absoluteString, @"title":[title substringToIndex:MIN(title.length,512)],
-                     @"back":@(web.canGoBack), @"forward":@(web.canGoForward),
-                     @"loading":@(web.loading), @"secureFailure":@(page.secureFailure), @"error":page.failed ? @YES : @NO, @"icon":page.icon ?: @""}];
+                     @"back":@(web.canGoBack || (atParent && page.failed)),
+                     @"forward":@(atParent ? page.retryForward != nil : web.canGoForward),
+                     @"loading":@(web.loading), @"secureFailure":@(page.secureFailure), @"error":page.failed ? @YES : @NO,
+                     @"icon":(web.loading || page.failed) ? @"" : page.icon ?: @""}];
     });
 }
 - (void)observeValueForKeyPath:(NSString *)path ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
     [self report];
 }
 
+// Let WebKit perform the original navigation, including POST data and window.opener.
+// A script may create an empty window first and supply its URL a moment later.
+- (WKWebView *)webView:(WKWebView *)web createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
+    forNavigationAction:(WKNavigationAction *)action windowFeatures:(WKWindowFeatures *)features {
+    NSURL *url = action.request.URL;
+    if (!self.owner || !self.clip.superview || action.targetFrame ||
+        (!isWebsite(url) && !isEmptyPopup(url))) return nil;
+    NSRange end = [self.key rangeOfString:@":" options:NSBackwardsSearch];
+    NSString *scope = end.location == NSNotFound ? @"" : [self.key substringToIndex:NSMaxRange(end)];
+    NSString *key = [scope stringByAppendingString:NSUUID.UUID.UUIDString.lowercaseString];
+    TBWebsite *child = [[TBWebsite alloc] initWithOwner:self.owner key:key configuration:configuration];
+    child.opener = self;
+    browserPages(self.owner)[key] = child;
+    __weak TBWebsite *weak = child;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_SEC),dispatch_get_main_queue(),^{
+        TBWebsite *page = weak;
+        if (page && !page.requested) [browserPages(page.owner) removeObjectForKey:key];
+    });
+    return child.web;
+}
+
+- (void)webViewDidClose:(WKWebView *)web {
+    if (!self.requested) [browserPages(self.owner) removeObjectForKey:self.key];
+    else if (self.opener) [self emit:@{@"closePopup":@YES}];
+}
+
+- (void)showDialog:(NSString *)message frame:(WKFrameInfo *)frame
+       cancellable:(BOOL)cancellable input:(NSTextField *)input completion:(void (^)(BOOL))complete {
+    NSWindow *window = self.web.window;
+    if (!window || window.attachedSheet || self.dialog) {
+        complete(NO);
+        return;
+    }
+    WKSecurityOrigin *origin = frame.securityOrigin;
+    NSString *site = origin.host.length ? origin.host : @"网页";
+    if (origin.port) site = [site stringByAppendingFormat:@":%ld", (long)origin.port];
+    NSAlert *alert = [NSAlert new];
+    alert.alertStyle = NSAlertStyleInformational;
+    alert.messageText = site;
+    alert.informativeText = message;
+    [alert addButtonWithTitle:@"确定"];
+    if (cancellable) [alert addButtonWithTitle:@"取消"].keyEquivalent = @"\e";
+    if (input) {
+        alert.accessoryView = input;
+        alert.window.initialFirstResponder = input;
+    }
+    self.dialog = alert.window;
+    __weak TBWebsite *weak = self;
+    [alert beginSheetModalForWindow:window completionHandler:^(NSModalResponse result) {
+        weak.dialog = nil;
+        complete(result == NSAlertFirstButtonReturn);
+    }];
+}
+
+- (void)webView:(WKWebView *)web runJavaScriptAlertPanelWithMessage:(NSString *)message
+    initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(void))complete {
+    [self showDialog:message frame:frame cancellable:NO input:nil completion:^(__unused BOOL ok) { complete(); }];
+}
+
+- (void)webView:(WKWebView *)web runJavaScriptConfirmPanelWithMessage:(NSString *)message
+    initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(BOOL))complete {
+    [self showDialog:message frame:frame cancellable:YES input:nil completion:complete];
+}
+
+- (void)webView:(WKWebView *)web runJavaScriptTextInputPanelWithPrompt:(NSString *)prompt defaultText:(NSString *)text
+    initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(NSString *))complete {
+    NSTextField *input = [[NSTextField alloc] initWithFrame:NSMakeRect(0,0,260,24)];
+    input.stringValue = text ?: @"";
+    [self showDialog:prompt frame:frame cancellable:YES input:input completion:^(BOOL ok) {
+        complete(ok ? input.stringValue : nil);
+    }];
+}
+
 - (void)webView:(WKWebView *)web decidePolicyForNavigationAction:(WKNavigationAction *)action
  decisionHandler:(void (^)(WKNavigationActionPolicy))decide {
     NSURL *url = action.request.URL;
+    if (@available(macOS 11.3, *)) {
+        if (shouldDownloadAction(action)) {
+            decide(web.window ? WKNavigationActionPolicyDownload : WKNavigationActionPolicyCancel);
+            return;
+        }
+    }
     if (!action.targetFrame) {
-        if (isWebsite(url) && self.clip.superview && action.navigationType == WKNavigationTypeLinkActivated)
-            [self emit:@{@"open":url.absoluteString}];
-        decide(WKNavigationActionPolicyCancel);
+        BOOL allow = self.clip.superview && (isWebsite(url) || isEmptyPopup(url));
+        decide(allow ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+        return;
+    }
+    if (self.opener && !self.requested && action.targetFrame.mainFrame && isEmptyPopup(url)) {
+        decide(WKNavigationActionPolicyAllow);
         return;
     }
     BOOL allowed = isWebsite(url) || (!action.targetFrame.mainFrame &&
         [@[@"about",@"data",@"blob"] containsObject:url.scheme.lowercaseString]);
+    if (allowed && action.targetFrame.mainFrame) {
+        if (self.opener && !self.requested) {
+            self.requested = url;
+            [self.opener emit:@{@"open":url.absoluteString, @"child":self.key}];
+        }
+        NSString *agent = siteUserAgent(action.request);
+        NSString *previous = web.customUserAgent ?: @"";
+        self.previousHistoryAgent = nil;
+        if (![previous isEqualToString:agent ?: @""]) {
+            if (action.navigationType == WKNavigationTypeBackForward) self.previousHistoryAgent = previous;
+            web.customUserAgent = agent;
+        }
+    }
     decide(allowed ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+}
+
+- (NSWindow *)downloadWindow {
+    // A fast attachment may arrive before the shell places a brand-new tab.
+    return self.web.window ?: (!self.web.backForwardList.currentItem ? self.owner.window : nil);
+}
+
+- (void)webView:(WKWebView *)web decidePolicyForNavigationResponse:(WKNavigationResponse *)response
+    decisionHandler:(void (^)(WKNavigationResponsePolicy))decide {
+    if (@available(macOS 11.3, *)) {
+        if (shouldDownloadResponse(response)) {
+            decide(self.downloadWindow ? WKNavigationResponsePolicyDownload : WKNavigationResponsePolicyCancel);
+            return;
+        }
+    }
+    decide(response.canShowMIMEType ? WKNavigationResponsePolicyAllow : WKNavigationResponsePolicyCancel);
+}
+
+- (void)webView:(WKWebView *)web navigationAction:(WKNavigationAction *)action
+    didBecomeDownload:(WKDownload *)download API_AVAILABLE(macos(11.3)) {
+    handleBrowserDownload(download,web.window);
+}
+
+- (void)webView:(WKWebView *)web navigationResponse:(WKNavigationResponse *)response
+    didBecomeDownload:(WKDownload *)download API_AVAILABLE(macos(11.3)) {
+    handleBrowserDownload(download,self.downloadWindow);
+    if (response.isForMainFrame && !web.backForwardList.currentItem) {
+        if (self.opener) [self webViewDidClose:web];
+        else [self emit:@{@"downloadOnly":@YES}];
+    }
+}
+
+- (void)webView:(WKWebView *)web didCommitNavigation:(WKNavigation *)navigation {
+    self.icon = nil;
+    // A page restored from the back/forward cache can retain the previous
+    // navigator.userAgent. Reapply the change once the restored document is active.
+    if (self.previousHistoryAgent == nil) return;
+    NSString *agent = web.customUserAgent;
+    web.customUserAgent = self.previousHistoryAgent;
+    web.customUserAgent = agent;
+    self.previousHistoryAgent = nil;
 }
 
 - (void)webView:(WKWebView *)web didStartProvisionalNavigation:(WKNavigation *)navigation {
     self.failed = nil;
     self.secureFailure = NO;
-    self.icon = nil;
     [self report];
 }
 
@@ -141,20 +346,51 @@ static WKWebsiteDataStore *profileStore(NSUUID *identifier) {
     }];
 }
 
-- (void)webView:(WKWebView *)web didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
-    if (error.code == NSURLErrorCancelled || ([error.domain isEqual:WKErrorDomain] && error.code == 102)) return;
+- (void)recordFailure:(NSError *)error provisional:(BOOL)provisional {
+    // Switching a provisional navigation to WKDownload interrupts the frame
+    // using the legacy WebKitErrorDomain, even on current WKWebView.
+    if (error.code == NSURLErrorCancelled ||
+        (error.code == 102 && ([error.domain isEqual:@"WebKitErrorDomain"] || [error.domain isEqual:WKErrorDomain]))) return;
     NSURL *url = error.userInfo[NSURLErrorFailingURLErrorKey];
     self.secureFailure = [error.domain isEqual:NSURLErrorDomain] &&
         error.code <= NSURLErrorSecureConnectionFailed && error.code >= NSURLErrorClientCertificateRequired;
     self.failed = isWebsite(url) ? url : self.requested;
+    WKBackForwardListItem *current = self.web.backForwardList.currentItem;
+    self.failureParent = provisional && ![current.URL isEqual:self.failed] ? current : nil;
+    self.retryForward = nil;
     [self report];
+}
+- (void)webView:(WKWebView *)web didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    [self recordFailure:error provisional:YES];
 }
 - (void)webView:(WKWebView *)web didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error {
-    [self webView:web didFailProvisionalNavigation:navigation withError:error];
+    [self recordFailure:error provisional:NO];
 }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)web {
+    self.failureParent = nil;
+    self.retryForward = nil;
     self.failed = web.URL ?: self.requested;
     [self report];
+}
+
+- (void)goBack {
+    if (self.failed && self.atFailureParent) {
+        self.retryForward = self.failed;
+        self.failed = nil;
+        self.secureFailure = NO;
+        self.requested = self.failureParent.URL;
+        [self report];
+        return;
+    }
+    [self.web goBack];
+}
+
+- (void)goForward {
+    if (self.retryForward && self.atFailureParent) {
+        [self.web loadRequest:[NSURLRequest requestWithURL:self.retryForward]];
+        return;
+    }
+    [self.web goForward];
 }
 
 - (void)preview {
@@ -232,12 +468,7 @@ void tabbit_browser_page(void *pointer, const char *json) {
     if (![request isKindOfClass:NSDictionary.class]) return;
     NSString *key = request[@"key"], *action = request[@"action"];
     if (![key isKindOfClass:NSString.class] || ![action isKindOfClass:NSString.class]) return;
-    static char pagesKey;
-    NSMutableDictionary<NSString *,TBWebsite *> *pages = objc_getAssociatedObject(owner,&pagesKey);
-    if (!pages) {
-        pages = [NSMutableDictionary dictionary];
-        objc_setAssociatedObject(owner,&pagesKey,pages,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
+    NSMutableDictionary<NSString *,TBWebsite *> *pages = browserPages(owner);
     TBWebsite *page = pages[key];
     if ([action isEqual:@"close"]) {
         page.owner = nil;
@@ -253,7 +484,13 @@ void tabbit_browser_page(void *pointer, const char *json) {
         NSURL *url = [NSURL URLWithString:request[@"url"]];
         NSUUID *store = [[NSUUID alloc] initWithUUIDString:request[@"store"]];
         if (!isWebsite(url) || !store) return;
-        if (!page) pages[key] = page = [[TBWebsite alloc] initWithOwner:owner key:key store:store];
+        // Home belongs to the shell. A new URL entered there replaces the old
+        // forward branch, while using the same space's website data store.
+        if (!page || [request[@"fromHome"] isEqual:@YES]) {
+            page.owner = nil;
+            [page detach];
+            pages[key] = page = [[TBWebsite alloc] initWithOwner:owner key:key store:store];
+        }
         page.requested = url;
         page.failed = nil;
         [page.web loadRequest:[NSURLRequest requestWithURL:url]];
@@ -263,8 +500,8 @@ void tabbit_browser_page(void *pointer, const char *json) {
         for (id n in layout) if (![n isKindOfClass:NSNumber.class]) return;
         for (TBWebsite *other in pages.allValues) if (other != page && other.clip.superview) [other detach];
         [page place:layout];
-    } else if ([action isEqual:@"back"]) [page.web goBack];
-    else if ([action isEqual:@"forward"]) [page.web goForward];
+    } else if ([action isEqual:@"back"]) [page goBack];
+    else if ([action isEqual:@"forward"]) [page goForward];
     else if ([action isEqual:@"reload"]) {
         if (page.failed) [page.web loadRequest:[NSURLRequest requestWithURL:page.failed]];
         else [page.web reload];

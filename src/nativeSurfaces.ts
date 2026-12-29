@@ -3,9 +3,17 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 export const nativeMac = isTauri() && navigator.platform.startsWith('Mac');
 let cachedSheet = false;
 let cachedMenu = false;
+let hotMenu: string | undefined;
+
+if (import.meta.hot) {
+  import.meta.hot.accept('virtual:menu-document', next => {
+    hotMenu = next?.default;
+    cachedMenu = false;
+  });
+}
 
 export async function menuDocument() {
-  return cachedMenu ? null : (await import('virtual:menu-document')).default;
+  return cachedMenu ? null : hotMenu ?? (await import('virtual:menu-document')).default;
 }
 export function setMenuCached(value:boolean) { cachedMenu = value; }
 
@@ -27,7 +35,9 @@ export async function openSheet(request:object, active:()=>boolean) {
 export function warmSurfaces() {
   if (!nativeMac) return;
   void menuDocument().then(async html => {
-    if (cachedMenu) return;
+    // A dev reload keeps the native panel alive. Only a real open replaces
+    // its existing document, so prefetch the module but defer the handoff.
+    if (cachedMenu || import.meta.env.DEV) return;
     await invoke('menu_popover', {session:0, html, data:{kind:'warm'}});
     cachedMenu = true;
   }).catch(() => {});

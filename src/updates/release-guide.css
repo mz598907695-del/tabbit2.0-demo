@@ -1,0 +1,101 @@
+.release-guide {
+  position:absolute;
+  z-index:20;
+  right:12px;
+  bottom:12px;
+  width:min(260px, 100% - 24px);
+  max-height:calc(100% - 24px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:none;
+  border-radius:20px;
+  background:var(--nine-color-fill-container-base);
+  color:var(--nine-color-text-title);
+  box-shadow:0 0 0 .5px var(--nine-color-border-alpha-subtle), 0 2px 6px -2px #12162610, 0 12px 30px -8px #12162629;
+  font-family:var(--app-font-family);
+  text-align:left;
+}
+@supports (corner-shape:superellipse(1.5)) {
+  .release-guide { border-radius:27px; corner-shape:superellipse(1.5); }
+}
+.release-guide-hero { position:relative; isolation:isolate; overflow:hidden; width:100%; aspect-ratio:16/9; }
+.release-guide-pages { position:absolute; bottom:0; left:12px; display:flex; gap:5px; z-index:1; }
+.release-guide-pages button {
+  display:grid;
+  place-items:center;
+  width:24px;
+  height:24px;
+  border:0;
+  background:none;
+  padding:0;
+}
+.release-guide-pages span {
+  width:100%;
+  height:3px;
+  overflow:hidden;
+  border-radius:var(--nine-radius-full);
+  background:#fff6;
+  box-shadow:0 .5px 2px #14140c40;
+  -webkit-backdrop-filter:blur(3px);
+  backdrop-filter:blur(3px);
+}
+.release-guide-pages i {
+  display:block;
+  height:100%;
+  background:white;
+  border-radius:inherit;
+  transform-origin:left;
+}
+.release-guide-body { display:flex; flex-direction:column; gap:12px; padding:12px; }
+.release-guide-caption h2 { font-size:var(--nine-font-size-14); line-height:22px; font-weight:500; margin:0; }
+.release-guide-caption p {
+  margin:4px 0 0;
+  min-height:40px;
+  font-size:var(--nine-font-size-13);
+  line-height:20px;
+  font-weight:400;
+  color:var(--nine-color-text-tertiary);
+  white-space:pre-line;
+}
+.release-guide .release-guide-action {
+  width:100%;
+  font-size:var(--nine-font-size-14);
+  line-height:24px;
+  font-weight:500;
+  border-radius:var(--nine-radius-full);
+  border:0;
+  padding:6px 12px;
+  color:var(--nine-color-text-on-neutral);
+  background:var(--nine-color-fill-action-inverse);
+}
+.release-guide-action:hover { opacity:.84; }
+.release-guide button:focus-visible { outline:2px solid var(--nine-color-action-primary); outline-offset:2px; }
+@media (prefers-reduced-motion:no-preference) {
+  .release-guide { animation:update-appear 180ms ease-out; }
+  .release-guide-caption { animation:guide-caption 200ms cubic-bezier(.24,.68,.2,1); }
+  .release-guide-action { transition:opacity 120ms ease; }
+}
+@keyframes guide-caption { from { opacity:0; transform:translateY(3px); } }
+
+/* Reserve the lower-right corner without moving other pages or the user's board settings. */
+@scope (.personalized-home) {
+  .home:has(> .release-guide) { overflow:clip; }
+  .home:has(> .release-guide) .demo-plan-switch { right:284px; }
+  .home[data-shortcuts-visible="true"]:has(> .release-guide) .home-scroll {
+    /* Every shortcut can scroll clear of the 284px card and its two gaps. */
+    padding-bottom:309px;
+    scroll-padding-bottom:309px;
+  }
+  .home:has(> .release-guide) .home-content {
+    /* Leave the usual logo offset whenever the composer and guide both fit. */
+    --guide-top-limit:max(8px, var(--home-viewport-height) - 506px);
+    --home-content-top:min(calc(var(--home-viewport-height) * .25), var(--guide-top-limit));
+  }
+  .home[data-shortcuts-visible="false"]:has(> .release-guide) .home-content {
+    --home-content-top:min(calc(var(--home-viewport-height) * .30), var(--guide-top-limit));
+  }
+  @container home-canvas (max-width:850px) {
+    /* Leave the send button accessible when the composer docks at the top. */
+    .home:has(> .release-guide) .demo-plan-switch { left:12px; right:auto; }
+  }
+}

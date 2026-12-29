@@ -25,6 +25,7 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 // Copy the rendered shell without mounting extra home pages, media players or event handlers.
 function makeTemplate(browser: HTMLElement) {
   const shell = browser.cloneNode(true) as HTMLElement;
+  shell.querySelectorAll('.app-update-notice, .release-guide').forEach(node => node.remove());
   // AppKit surfaces are outside the DOM. Use the web styles in snapshots.
   shell.querySelectorAll('.chat-button[data-native], .chat-side form[data-native]').forEach(node => node.removeAttribute('data-native'));
   shell.querySelectorAll('.horizontal-tabs, .vertical-space-sidebar-layer, .glass-debug, .space-menu, .browser-theme-panel-host, .vertical-space-preview, .wallpaper-background-layers, .aiw-nav-host[aria-hidden="true"], .aiw-page-host[hidden], .space-indicator-tooltip, video, iframe, [role="dialog"]').forEach(node => node.remove());

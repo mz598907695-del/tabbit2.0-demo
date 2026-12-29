@@ -11,7 +11,7 @@ import BrowserExtensions, {useToolbarPanel} from './BrowserExtensions';
 
 const bookmarks: { label: string; folder?: boolean; site?: string }[] = [
   { label: "美团", folder: true }, { label: "个人收藏", folder: true },
-  { label: "Notion", site: "notion" }, { label: "yang", site: "yang" },
+  { label: "Notion", site: "notion" }, { label: "Vercel", site: "vercel" },
   { label: "purposetalent", site: "purposetalent" }, { label: "trickle", site: "trickle" },
   { label: "Grok", site: "grok" }, { label: "Claude", site: "claude" },
 ];

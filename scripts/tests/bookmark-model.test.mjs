@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bookmarkCommand as command, canMoveTo, collectedLinks, copyBookmarkNodes, ensureBookmarkRoots, migrateBookmarks, parseBookmarkLibrary, projectWorkspaceBookmarks, viewBookmarks } from '../../src/personalized-home-2-0/ai-workspace/bookmarks/bookmark-model.js';
 import { exportBookmarkHtml, bookmarkResourceList } from '../../src/personalized-home-2-0/ai-workspace/bookmarks/bookmark-io.js';
+import { INITIAL_DATA, upgradeSampleBookmark } from '../../src/personalized-home-2-0/ai-workspace/workspace-data.js';
+import { supplementBookmarkDemo } from '../../src/personalized-home-2-0/ai-workspace/bookmarks/bookmark-demo.js';
 
 const fixture = () => ({ version:2, revision:'initial', nodes:[
   {id:'f',kind:'folder',title:'设计',parentId:null,order:0},
@@ -22,6 +24,24 @@ test('migration preserves edits, empty libraries, URL paths and unknown record f
   assert.equal(record.url,saved[0].url); assert.equal(record.note,'理由'); assert.equal(record.custom,7);
   assert.equal(migrated.nodes.filter(node=>node.kind==='folder').length,1);
   assert.equal(saved[0].parentId,undefined);
+});
+
+test('replacing sample links upgrades existing libraries once and keeps user changes', () => {
+  const sample = INITIAL_DATA.bookmarks.find(item => item.id === 'bookmark-3');
+  const legacy = { ...sample, domain: 'design.example' };
+  delete legacy.url;
+  assert.equal(upgradeSampleBookmark(legacy).url, sample.url);
+  const library = supplementBookmarkDemo(ensureBookmarkRoots(migrateBookmarks([sample])));
+  const original = library.nodes.find(node => node.id === sample.id);
+  const oldLink = { ...original, domain: legacy.domain, url: 'https://design.example/' };
+  const replace = link => ({ ...library, nodes: library.nodes.map(node => node === original ? link : node) });
+  const upgraded = supplementBookmarkDemo(replace(oldLink));
+  assert.deepEqual(upgraded.nodes, library.nodes);
+  assert.equal(supplementBookmarkDemo(upgraded), upgraded);
+  for (const edit of [{ title: '我的设计' }, { url: 'https://example.org/' }, { updatedAt: 1 }, { deletedAt: 1 }]) {
+    const edited = replace({ ...oldLink, ...edit });
+    assert.equal(supplementBookmarkDemo(edited), edited);
+  }
 });
 
 test('folder views show direct children, search includes descendants and preserves scope', () => {

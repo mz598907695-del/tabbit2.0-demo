@@ -1,15 +1,36 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { createContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { getVersion } from '@tauri-apps/api/app';
 import { isTauri } from '@tauri-apps/api/core';
 import { check } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { createUpdateController } from './update-controller';
+import { initialGuidePage } from './release-guide-state';
 import './auto-update.css';
 
 const updater = createUpdateController({ check, relaunch });
 const CHECK_INTERVAL = 4 * 60 * 60 * 1000;
 
+type GuideState = { page:number; select:(page:number|null) => void };
+export const ReleaseGuideContext = createContext<GuideState|null>(null);
+
+// The main window owns this launch's page. Do not persist it across restarts.
+export function ReleaseGuideProvider({ main, children }: { main:boolean; children:ReactNode }) {
+  const [page, select] = useState<number|null>(null);
+  useEffect(() => {
+    if (!main || !isTauri()) return;
+    let active = true;
+    void getVersion().then(version => {
+      if (active) select(initialGuidePage(version));
+    }).catch(() => { /* Missing version information must not block the browser. */ });
+    return () => { active = false; };
+  }, [main]);
+
+  return <ReleaseGuideContext.Provider value={page === null ? null : {page, select}}>
+    {children}
+  </ReleaseGuideContext.Provider>;
+}
+
 export default function AutoUpdate() {
-  const state = useSyncExternalStore(updater.subscribe, updater.getSnapshot);
   useEffect(() => {
     if (!isTauri()) return;
     const manual = () => { void updater.checkForUpdates({ manual:true }); };
@@ -32,33 +53,56 @@ export default function AutoUpdate() {
       window.removeEventListener('tabbit-check-for-updates', manual);
     };
   }, []);
+  return null;
+}
+
+// The scheduler lives in the main window. Only the active new tab presents its state.
+export function UpdateNotice() {
+  const state = useSyncExternalStore(updater.subscribe, updater.getSnapshot);
+  const { phase, visible, error, version, received, total } = state;
   useEffect(() => {
-    if (!state.visible || !['current','error'].includes(state.phase)) return;
+    if (!visible || (phase !== 'current' && error !== 'check')) return;
     const timer = window.setTimeout(updater.dismiss, 8000);
     return () => window.clearTimeout(timer);
-  }, [state.visible, state.phase]);
-  if (!state.visible || !isTauri()) return null;
-  const progress = state.total ? Math.min(100, Math.floor(state.received / state.total * 100)) : null;
-  const title = state.phase === 'checking' ? '正在检查更新'
-    : state.phase === 'downloading' ? `正在下载新版本 ${state.version}`
-    : state.phase === 'ready' ? `新版本 ${state.version} 已就绪`
-    : state.phase === 'installing' ? '正在安装更新'
-    : state.phase === 'installed' ? '更新已安装'
-    : state.phase === 'current' ? '已经是最新版本'
-    : state.error === 'download' ? '更新下载失败' : '暂时无法检查更新';
-  const description = state.error === 'install' ? '安装未完成，可以重试。'
-    : state.phase === 'ready' ? '重启后即可使用，空间和个人设置将保留。'
-    : state.phase === 'downloading' ? progress === null ? '正在后台下载，可以继续使用。' : `已下载 ${progress}%，可以继续使用。`
-    : state.phase === 'installed' ? '点击重新启动，使用新版本。'
-    : state.phase === 'error' ? '请检查网络，稍后再试。' : '';
+  }, [visible, phase, error]);
+
+  if (!visible || !isTauri()) return null;
+
+  const retry = async () => {
+    await updater.checkForUpdates({ manual:true });
+    // A newer release may have replaced the one the user chose to download.
+    const next = updater.getSnapshot();
+    if (error === 'download' && next.phase === 'available' && next.version === version) {
+      await updater.installUpdate();
+    }
+  };
+  const updating = phase === 'downloading' || phase === 'installing';
+  const progress = phase === 'installing' ? 100 : total ? Math.min(100, Math.floor(received / total * 100)) : undefined;
+  const title = phase === 'available' ? '发现新版本'
+    : updating ? '正在更新'
+    : error === 'install' ? '安装未完成'
+    : error === 'restart' ? '重启失败'
+    : phase === 'installed' ? '更新完成'
+    : phase === 'restarting' ? '正在重启'
+    : phase === 'checking' ? '正在检查更新'
+    : phase === 'current' ? '已经是最新版本'
+    : error === 'download' ? '更新下载失败' : '暂时无法检查更新';
+
   return <aside className="app-update-notice" aria-label="应用更新">
-    <div className="app-update-copy" role="status" aria-live="polite"><strong>{title}</strong>{description && <p>{description}</p>}</div>
-    {state.phase === 'downloading' && <progress aria-label="更新下载进度" max={100} value={progress ?? undefined}/>}
-    {state.phase !== 'installing' && <div className="app-update-actions">
-      <button type="button" onClick={updater.dismiss}>{state.phase === 'ready' || state.phase === 'installed' ? '稍后' : '关闭'}</button>
-      {state.phase === 'ready' && <button type="button" className="is-primary" onClick={() => void updater.installUpdate()}>重启更新</button>}
-      {state.phase === 'installed' && <button type="button" className="is-primary" onClick={() => void updater.restart()}>重新启动</button>}
-      {state.phase === 'error' && <button type="button" className="is-primary" onClick={() => void updater.checkForUpdates({ manual:true })}>重试</button>}
-    </div>}
+    <span className="app-update-logo" aria-hidden="true"/>
+    <strong role="status">{title}</strong>
+    {phase === 'available' && <span className="app-update-detail" title={version}>{version}</span>}
+    {updating && <>
+      <div className="app-update-track" role="progressbar" aria-label="更新进度" aria-valuenow={progress}>
+        <span style={{width: progress === undefined ? undefined : progress + '%'}}/>
+      </div>
+      <span className="app-update-value">{phase === 'installing' ? '安装中' : progress === undefined ? '下载中' : progress + '%'}</span>
+    </>}
+    {phase === 'installed' && !error && <span className="app-update-detail">重启后生效</span>}
+    {(phase === 'available' || phase === 'ready') &&
+      <button type="button" onClick={updater.installUpdate}>{error ? '重试安装' : '立即更新'}</button>}
+    {phase === 'installed' &&
+      <button type="button" onClick={updater.restart}>{error ? '重试重启' : '立即重启'}</button>}
+    {phase === 'error' && <button type="button" onClick={retry}>重试</button>}
   </aside>;
 }

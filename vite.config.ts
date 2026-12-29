@@ -39,6 +39,15 @@ function embeddedDocument(name:string, entry:string): Plugin {
   return {
     name:id,
     resolveId(source) { if (source === id) return '\0' + id; },
+    hotUpdate({ modules }) {
+      // Fast Refresh can stop at the React component before reaching the
+      // standalone menu. Rebuild it alongside the main window's update.
+      if (name !== 'menu') return;
+      const menu = this.environment.moduleGraph.getModuleById('\0' + id);
+      if (menu && !modules.includes(menu) && modules.some(module => menu.importedModules.has(module))) {
+        return [...modules, menu];
+      }
+    },
     async load(source) {
       if (source !== '\0' + id) return;
       const result = await build({
@@ -48,9 +57,10 @@ function embeddedDocument(name:string, entry:string): Plugin {
         define:{'process.env.NODE_ENV':'"production"'},
         build:{ write:false, lib:{entry, formats:['iife'], name:'TabbitMenu'} },
       });
-      const { output } = Array.isArray(result) ? result[0] : result;
+      const bundle = Array.isArray(result) ? result[0] : result;
+      if (!('output' in bundle)) throw new Error(`Expected a single build for ${id}`);
       let script = '', styles = '';
-      for (const file of output) {
+      for (const file of bundle.output) {
         if (file.type === 'chunk') {
           script += file.code;
           for (const path of file.moduleIds) if (path.includes('/src/')) this.addWatchFile(path.split('?')[0]);

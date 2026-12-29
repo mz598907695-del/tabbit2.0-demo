@@ -1,6 +1,6 @@
 import { processedSiteIconFor } from '../../siteIcons';
-// Names, destinations and category labels are preserved from the user-supplied
-// 180清晰版/图标清单.json. Images are copied byte-for-byte; no external image requests.
+// Based on the user-supplied 180清晰版/图标清单.json, with updated destinations
+// for sites that no longer work in the desktop browser.
 const originalShortcutCatalog = [
   {
     "id": "domestic-001",
@@ -482,11 +482,11 @@ const originalShortcutCatalog = [
   {
     "id": "domestic-054",
     "label": "Canva 可画",
-    "url": "https://www.canva.cn/",
+    "url": "https://www.canva.com/",
     "image": "/personalized-home-2-0/asset/shortcut-catalog/domestic-054.webp",
     "region": "国内",
     "category": "开发与设计",
-    "description": "canva.cn"
+    "description": "canva.com"
   },
   {
     "id": "domestic-060",
@@ -1043,6 +1043,30 @@ export const shortcutCatalog = originalShortcutCatalog.map(item => {
   const image = processedSiteIconFor(item.url);
   return image ? { ...item, image, darkImage: undefined } : item;
 });
+
+export const vercelShortcut = {
+  key: 'vercel', label: 'Vercel', service: 'Vercel', url: 'https://vercel.com/', image: processedSiteIconFor('vercel'),
+};
+
+// Retain the saved slot, layout and size. Match only the original preset data.
+export function migrateShortcutPreset(item) {
+  if (item.customIcon || (item.service && item.service !== item.label)) return item;
+  const oldDesignSite = item.key === 'yang' && item.label === 'yang' && /^https:\/\/yang\.design\/?$/.test(item.url);
+  const previewDesignSite = item.key === 'jsdesign' && item.label === '即时设计' && item.url === 'https://js.design/';
+  if (oldDesignSite || previewDesignSite) {
+    return { ...item, ...vercelShortcut, darkImage: undefined, iconHostname: undefined };
+  }
+  if (item.iconHostname) return item;
+  if (item.key === 'purposetalent' && item.label === 'purposetalent' && /^https:\/\/purposetalent\.com\/?$/.test(item.url)) {
+    return { ...item, url: 'https://www.purposetalent.xyz/', image: processedSiteIconFor('purposetalent') };
+  }
+  // Catalog additions use the same key as manually entered shortcuts.
+  if (item.key === 'custom' && item.label === 'Canva 可画' && item.url === 'https://www.canva.cn/' &&
+      /^\/personalized-home-2-0\/asset\/shortcut-catalog\/domestic-054\.(webp|png)$/.test(item.image)) {
+    return { ...item, url: 'https://www.canva.com/', image: processedSiteIconFor('canva') };
+  }
+  return item;
+}
 
 export const shortcutRegions = ['国内', '国际'];
 

@@ -8,6 +8,7 @@ import verticalTabsIcon from '../assets/vertical-tabs.svg';
 import collapseTabsIcon from '../assets/collapse-tabs.svg';
 import expandTabsIcon from '../assets/expand-tabs.svg';
 import { SpaceContext } from './SpaceContext';
+import { spaceTooltipCenter } from './spaceTooltip';
 import { IconFont, OrganizeTabsMark, SpaceOverviewIcon, TokenIcon } from './BrowserIcons';
 import type { Mode } from './types';
 
@@ -44,7 +45,17 @@ export function SpaceContainer({ selectedSpace, expanded, onClick }: { selectedS
 
 export default function SpaceMenu({ hasGroups, mode, onMode, onClose, setAll, onDelete, onEdit, onCreate, onOverview }: { hasGroups: boolean; mode: Mode; onMode: (mode: Mode) => void; onClose: () => void; setAll: (open: boolean) => void; onDelete: () => void; onEdit: () => void; onCreate: () => void; onOverview: () => void }) {
   const { plan, selectedSpace, selectSpace, visibleSpaceIds, spaces } = useContext(SpaceContext);
-  const [tip, setTip] = useState<{ index: number; left: number; top: number } | null>(null);
+  const [tip, setTip] = useState<{ index: number; button: HTMLButtonElement } | null>(null);
+  const tipSlot = tip ? visibleSpaceIds.indexOf(tip.index) : -1;
+  const tipRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const tooltip = tipRef.current;
+    if (!tip || !tooltip) return;
+    const rect = tip.button.getBoundingClientRect();
+    tooltip.style.left = `${spaceTooltipCenter(tip.button, tooltip)}px`;
+    const height = tooltip.getBoundingClientRect().height;
+    tooltip.style.top = `${rect.top >= height + 12 ? rect.top - 8 : rect.bottom + 8 + height}px`;
+  }, [tip]);
   const tipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hideTip = () => {
     if (tipTimer.current !== null) clearTimeout(tipTimer.current);
@@ -54,18 +65,18 @@ export default function SpaceMenu({ hasGroups, mode, onMode, onClose, setAll, on
   useEffect(() => () => { if (tipTimer.current !== null) clearTimeout(tipTimer.current); }, []);
   const showTip = (element: HTMLButtonElement, index: number) => {
     hideTip();
-    const rect = element.getBoundingClientRect();
     tipTimer.current = setTimeout(() => {
       tipTimer.current = null;
-      setTip({ index, left: Math.max(85, Math.min(window.innerWidth - 85, rect.left + rect.width / 2)), top: rect.top >= 38 ? rect.top - 8 : rect.bottom + 34 });
+      if (element.isConnected) setTip({ index, button: element });
     }, 400);
   };
   return <DropdownPanel className="space-menu" label="空间菜单" onClose={onClose}>
     <div className="space-icon-grid">
-      {visibleSpaceIds.map(index => {
+      {visibleSpaceIds.map((index, slot) => {
         const space = spaces[index];
         return <button key={index} className={`${index === selectedSpace ? "selected" : ""} ${space.agentRunning ? "space-task-light" : ""}`}
           data-agent-running={space.agentRunning || undefined} aria-label={space.name}
+          aria-keyshortcuts={slot < 9 ? `Alt+${slot + 1}` : undefined}
           aria-description={space.agentRunning ? "Agent 任务执行中" : undefined} aria-pressed={index === selectedSpace}
           onClick={() => { selectSpace(index); hideTip(); onClose(); }}
           aria-describedby={tip?.index === index ? "space-tooltip" : undefined}
@@ -76,7 +87,10 @@ export default function SpaceMenu({ hasGroups, mode, onMode, onClose, setAll, on
       })}
       <button className="space-add" aria-label="添加空间" onClick={onCreate}><IconFont name="jiahao"/></button>
     </div>
-    {tip && createPortal(<div id="space-tooltip" role="tooltip" className="space-tooltip" style={{ left: tip.left, top: tip.top }}><span>{spaces[tip.index].name}{spaces[tip.index].agentRunning && ' · 执行中'}</span>{visibleSpaceIds.indexOf(tip.index) < 9 && <span className="space-tooltip-keys"><kbd>⌥</kbd><kbd>{visibleSpaceIds.indexOf(tip.index) + 1}</kbd></span>}</div>, document.body)}
+    {tip && tipSlot >= 0 && createPortal(<div ref={tipRef} id="space-tooltip" role="tooltip" className="space-tooltip space-title-tooltip">
+      <span>{spaces[tip.index].name}</span>
+      {tipSlot < 9 && <span className="space-tooltip-keys" aria-hidden="true"><kbd>⌥</kbd><kbd>{tipSlot + 1}</kbd></span>}
+    </div>, document.body)}
     {plan !== "2" && <button onClick={onOverview} aria-keyshortcuts="Alt+S" aria-haspopup="dialog">
       <span className="dropdown-item-content"><SpaceOverviewIcon size={16}/><span>空间总览</span></span>
       <span className="dropdown-shortcut" aria-hidden="true"><kbd>⌥</kbd><kbd>S</kbd></span>

@@ -1,9 +1,7 @@
-const SLIDE_DURATION = 5000;
-
 // Progress bars need animation frames. The inline carousel has no progress bar
 // and sleeps until its next slide instead of waking the main thread every frame.
 export function createPromotionClock({
-  count, onIndexChange, onProgress,
+  count, onIndexChange, onProgress, duration = 5000,
   now = () => performance.now(),
   requestFrame = callback => requestAnimationFrame(callback),
   cancelFrame = id => cancelAnimationFrame(id),
@@ -13,7 +11,7 @@ export function createPromotionClock({
   let index = 0, elapsed = 0, lastTime = null, scheduled = null;
   let started = false, disposed = false;
   const pauseReasons = new Set();
-  const paint = () => onProgress?.(index, Math.min(1, elapsed / SLIDE_DURATION));
+  const paint = () => onProgress?.(index, Math.min(1, elapsed / duration));
   const cancel = () => {
     if (scheduled !== null) (onProgress ? cancelFrame : clearTimer)(scheduled);
     scheduled = null;
@@ -25,15 +23,15 @@ export function createPromotionClock({
   function schedule() {
     if (disposed || !started || pauseReasons.size || count < 1 || (!onProgress && count < 2) || scheduled !== null) return;
     lastTime = now();
-    scheduled = onProgress ? requestFrame(tick) : setTimer(tick, Math.max(0, SLIDE_DURATION - elapsed));
+    scheduled = onProgress ? requestFrame(tick) : setTimer(tick, Math.max(0, duration - elapsed));
   }
   function tick() {
     scheduled = null;
     if (disposed || !started || pauseReasons.size) return;
     accountTime();
-    if (elapsed >= SLIDE_DURATION) {
-      index = (index + Math.floor(elapsed / SLIDE_DURATION)) % count;
-      elapsed %= SLIDE_DURATION;
+    if (elapsed >= duration) {
+      index = (index + Math.floor(elapsed / duration)) % count;
+      elapsed %= duration;
       onIndexChange(index);
     }
     paint();

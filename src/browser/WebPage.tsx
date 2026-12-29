@@ -94,7 +94,7 @@ export function useWebTabs(spaceId?:number, planId?:string) {
     }
     const key = scope+id;
     const item = {key,url,title:new URL(url).host,loading:true,error:false};
-    void command(key,'load',{url,store:profile(scope,space===0)});
+    void command(key,'load',{url,store:profile(scope,space===0),fromHome:!!pages[key]?.home});
     update(key,item);
     return true;
   }
@@ -129,9 +129,31 @@ export function useBrowserNavigation(tab:string,plan:string,selectedSpace:number
   useLayoutEffect(()=>{
     if (!nativeMac) return;
     const site = (event:Event)=>{
-      const data = (event as CustomEvent<Page & {open?:string;preview?:string;shortcut?:string}>).detail;
+      const data = (event as CustomEvent<Page & {
+        open?:string; child?:string; closePopup?:boolean; downloadOnly?:boolean; preview?:string; shortcut?:string;
+      }>).detail;
       const page = pages[data.key];
+      if (data.open && data.child) {
+        // WebKit already owns this navigation. Loading the URL again would
+        // discard POST data and disconnect the page from window.opener.
+        const scope = prefix(plan,selectedSpace);
+        const url = websiteURL(data.open);
+        if (!page || page.home || page.key!==scope+tab || !data.child.startsWith(scope) || !url) {
+          void command(data.child,'close');
+          return;
+        }
+        const id = data.child.slice(scope.length);
+        update(data.child,{key:data.child,url,title:new URL(url).host,loading:true});
+        window.dispatchEvent(new CustomEvent(INTERNAL_TAB_EVENT,{detail:{id}}));
+        return;
+      }
       if (!page) return;
+      if (data.downloadOnly) {
+        // A file URL entered on the home page never commits a document.
+        update(data.key);
+        void command(data.key,'close');
+        return;
+      }
       if (data.preview) {
         for (const image of Array.from(document.querySelectorAll<HTMLImageElement>('img[data-preview-key]'))) {
           if (image.dataset.previewKey===page.key) image.src='data:image/jpeg;base64,'+data.preview;
@@ -146,8 +168,9 @@ export function useBrowserNavigation(tab:string,plan:string,selectedSpace:number
           code:/^[1-9]$/.test(key)?'Digit'+key:'Key'+key.toUpperCase(),cancelable:true}));
         return;
       }
-      if (data.open) {
-        if (page.key===prefix(plan,selectedSpace)+tab && !page.home) tabs.navigate('',data.open,true);
+      if (data.closePopup) {
+        if (page.key===prefix(plan,selectedSpace)+tab && !page.home && !document.querySelector('dialog[open]'))
+          window.dispatchEvent(new Event('tabbit-close-tab'));
         return;
       }
       if (websiteURL(data.url)) update(data.key,{...page,...data});

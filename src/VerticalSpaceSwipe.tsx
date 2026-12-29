@@ -3,7 +3,13 @@ import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type C
 import { usePageSwipe } from './personalized-home-2-0/usePageSwipe';
 import { publishSpaceGesture } from './spaceTransition';
 import { SpaceOverviewIcon } from './browser/BrowserIcons';
+import { spaceTooltipCenter } from './browser/spaceTooltip';
 import SpaceIcon, { type SpaceAppearance } from './SpaceIcon';
+
+function positionSpaceTip({ currentTarget: button }: React.SyntheticEvent<HTMLButtonElement>) {
+  const tooltip = button.querySelector<HTMLElement>('[role="tooltip"]')!;
+  tooltip.style.left = `${spaceTooltipCenter(button, tooltip) - button.getBoundingClientRect().left}px`;
+}
 
 type Preview = { from:number; to:number; progress:number };
 type Props = { onOverview:()=>void; renderPreview:(spaceId:number)=>ReactNode; children:ReactNode; spaces:SpaceAppearance[]; spaceId:number; spaceIds:number[]; onSelect:(id:number)=>void; collapsed:boolean };
@@ -97,12 +103,14 @@ export default function VerticalSpaceSwipe({ onOverview, renderPreview, children
         const weight = preview ? slot === preview.from ? 1 - animatedProgress : slot === preview.to ? animatedProgress : 0 : slot === index ? 1 : 0;
         const running = spaces[id].agentRunning;
         const tipId = `${tooltipId}-${id}`;
-        return <button key={id} data-space-dot={id} data-agent-running={running || undefined} aria-label={`切换到${spaces[id].name}`} aria-describedby={tipId} aria-current={id === spaceId ? 'page' : undefined} onClick={() => { window.clearTimeout(settleTimer.current); publishSpaceGesture(null); previewRef.current=null; setPreview(null); setSettling(null); onSelect(id); }}>
+        return <button key={id} data-space-dot={id} data-agent-running={running || undefined} aria-label={`切换到${spaces[id].name}`} aria-describedby={tipId} aria-current={id === spaceId ? 'page' : undefined}
+          aria-keyshortcuts={slot < 9 ? `Alt+${slot + 1}` : undefined} onMouseEnter={positionSpaceTip} onFocus={positionSpaceTip}
+          onClick={() => { window.clearTimeout(settleTimer.current); publishSpaceGesture(null); previewRef.current=null; setPreview(null); setSettling(null); onSelect(id); }}>
           <span className="space-indicator-image" style={{opacity:weight,transform:`scale(${.45 + .55 * weight})`}}><SpaceIcon space={spaces[id]}/></span>
           <i style={{opacity:1-weight,transform:`scale(${1 - .5 * weight})`}}/>
-          <span id={tipId} role="tooltip" className="space-indicator-tooltip">
-            <span>{spaces[id].name}{running && ' · 执行中'}</span>
-            {slot < 9 && <span className="space-tooltip-keys"><kbd>⌥</kbd><kbd>{slot + 1}</kbd></span>}
+          <span id={tipId} role="tooltip" className="space-indicator-tooltip space-title-tooltip">
+            <span>{spaces[id].name}</span>
+            {slot < 9 && <span className="space-tooltip-keys" aria-hidden="true"><kbd>⌥</kbd><kbd>{slot + 1}</kbd></span>}
           </span>
         </button>;
       })}

@@ -87,9 +87,13 @@
   width: min(var(--page-content-max), calc(100% - 2 * var(--home-content-gutter)));
   margin-inline: auto;
   /* Keep the viewport baseline when the surrounding frame gains its top gutter. */
-  padding-top: calc(var(--home-content-top) - var(--home-frame-top) - var(--composer-task-height, 0px));
+  padding-top: max(var(--home-notice-inset, 0px), var(--home-content-top) - var(--home-frame-top) - var(--composer-task-height, 0px));
   padding-bottom: 0;
   transition: padding-top 320ms cubic-bezier(.22, 1, .36, 1);
+}
+.home-content:has(> .app-update-notice) {
+  /* In short windows, keep the logo below the 48px update bar. */
+  --home-notice-inset: 104px;
 }
 .home[data-page-swipe-enabled] .home-scroll {
   /* Keep an owned horizontal page swipe from chaining into browser history.

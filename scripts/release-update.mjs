@@ -10,7 +10,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { values } = parseArgs({ options:{
   'skip-build':{ type:'boolean', default:false },
   'base-url':{ type:'string' },
-  'notes':{ type:'string', default:'支持自动检查更新、后台下载和重启安装。' },
+  'notes':{ type:'string', default:'在新标签页查看并安装更新，完成后可自行选择重启时间。' },
   'no-dmg':{ type:'boolean', default:false },
   'bundled-defaults':{ type:'boolean', default:false },
 } });

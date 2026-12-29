@@ -7,6 +7,7 @@ import { isShortcutSize, isLegacyShortcutSize, normalizeShortcutSize } from './s
 import { daysUntil, safeIndex, DRAW_RESULTS, DAILY_QUOTES, DEMO_NEWS } from './widget-data.js';
 import { COMMON_SCROLL_DEMO_VERSION, COMMON_SCROLL_DEMO_COUNT, makeCommonScrollDemoItems } from './scroll-demo-content.js';
 import { sanitizeShortcutCustomIcon, shortcutHostname } from './shortcut-icon.js';
+import { migrateShortcutPreset } from './shortcut-catalog.js';
 import { normalizeCodexUsageConfig, normalizeWorkdayConfig } from './utility-widget-data.js';
 import { coreWidgetCatalog } from './core-widget-data.js';
 import { extraWidgetCatalog } from './extra-widget-data.js';
@@ -206,6 +207,7 @@ export function sanitizePages(saved, fallback, legacyOptions = {}) {
         const title=item.kind==='image'&&['风景','风景相册','图片'].includes(item.title)?widgetNames.image:text(item.title,widgetNames[item.kind],40);
         return [{id:itemId,type:'widget',kind:item.kind,title,config:cleanConfig(item.kind,item.config),size:{w:preset.w,h:preset.h}}];
       }
+      item = migrateShortcutPreset(item);
       const label=text(item.label,text(item.service,'快捷方式',40),40);
       const size=shortcutSize(item);
       return [{id:itemId,type:'shortcut',key:text(item.key,'custom'),label,service:text(item.service,label),url:item.url,image:typeof item.image==='string'?item.image:undefined,darkImage:typeof item.darkImage==='string'?item.darkImage:undefined,customIcon:sanitizeShortcutCustomIcon(item.customIcon),iconHostname:typeof item.iconHostname==='string'?shortcutHostname(item.iconHostname):undefined,size:{w:size.w,h:size.h}}];

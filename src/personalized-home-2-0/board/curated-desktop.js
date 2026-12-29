@@ -1,5 +1,5 @@
 import { processedSiteIcons } from '../../siteIcons';
-import { shortcutCatalog } from './shortcut-catalog.js';
+import { vercelShortcut, shortcutCatalog } from './shortcut-catalog.js';
 import { reflowBoardItems, firstVacancy } from './layout.js';
 
 export const CURATED_SECOND_DESKTOP_VERSION = 9;
@@ -43,10 +43,10 @@ export function createCuratedSecondDesktop(page, brands, today = new Date()) {
     ['spotify','Spotify',site('Spotify')], ['youtube','YouTube',site('YouTube')],
     ['netflix','Netflix',site('Netflix')], ['qq-music','QQ 音乐',{image:processedSiteIcons['qq-music'],url:'https://y.qq.com/'}],
     ['x','X.com',{image:processedSiteIcons['x'],url:'https://x.com/'}], ['douyin','抖音',{image:processedSiteIcons['douyin'],url:'https://www.douyin.com/'}],
-    ['yang','yang',{image:processedSiteIcons['yang'],url:'https://yang.design/'}], ['grok','Grok',{image:processedSiteIcons['grok'],url:'https://grok.com/'}],
+    [vercelShortcut.key,vercelShortcut.label,vercelShortcut], ['grok','Grok',{image:processedSiteIcons['grok'],url:'https://grok.com/'}],
     ...additionalProvidedEntries.map(entry=>[entry.key,entry.label,{...entry,image:processedSiteIcons[entry.key]}]),
   ];
-  const shortcutOrder = ['notion','figma','claude','openai','trickle','drive','google','yang','grok','purposetalent','dji','nio','github','canva','dribbble','pinterest','perplexity','deepl','slack','zoom','spotify','qq-music','youtube','netflix','douyin','x','threads','messenger','facebook'];
+  const shortcutOrder = ['notion','figma','claude','openai','trickle','drive','google','vercel','grok','purposetalent','dji','nio','github','canva','dribbble','pinterest','perplexity','deepl','slack','zoom','spotify','qq-music','youtube','netflix','douyin','x','threads','messenger','facebook'];
   links.sort((a,b)=>shortcutOrder.indexOf(a[0])-shortcutOrder.indexOf(b[0]));
   links.forEach(([key,label,brand])=>shortcut(key,label,brand,0,0));
   widget('landscape','image','给眼睛放个假',{caption:''},0,4,5,3);
@@ -71,7 +71,7 @@ export function createCuratedSecondDesktop(page, brands, today = new Date()) {
     "news",
     "google",
     "calendar",
-    "yang",
+    "vercel",
     "grok",
     "purposetalent",
     "dji",
@@ -112,7 +112,7 @@ export function createCuratedSecondDesktop(page, brands, today = new Date()) {
     "drive",
     "google",
     "reminder",
-    "yang",
+    "vercel",
     "grok",
     "workday",
     "purposetalent",
@@ -186,11 +186,7 @@ const providedStarterReplacements = {
     "label": "抖音",
     "url": "https://www.douyin.com/"
   },
-  "duolingo": {
-    "key": "yang",
-    "label": "yang",
-    "url": "https://yang.design/"
-  },
+  "duolingo": vercelShortcut,
   "gcalendar": {
     "key": "grok",
     "label": "Grok",

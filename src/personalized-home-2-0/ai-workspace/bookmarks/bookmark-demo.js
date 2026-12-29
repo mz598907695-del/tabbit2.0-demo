@@ -1,3 +1,5 @@
+import { upgradeSampleBookmark } from '../workspace-data.js';
+
 // Local sample library; these are public website addresses, not connected accounts.
 const folder = (key, title, children) => ({ key, title, children });
 const link = (title, url) => ({ title, url });
@@ -35,8 +37,12 @@ const samples = {
 };
 
 export function supplementBookmarkDemo(library) {
-  if (library.demoVersion === BOOKMARK_DEMO_VERSION) return library;
-  const nodes = [...library.nodes], ids = new Set(nodes.map(node => node.id));
+  const nodes = library.nodes.map(upgradeSampleBookmark);
+  if (library.demoVersion === BOOKMARK_DEMO_VERSION) {
+    if (nodes.every((node, i) => node === library.nodes[i])) return library;
+    return { ...library, nodes, revision: `${library.revision || 'initial'}:sample-links` };
+  }
+  const ids = new Set(nodes.map(node => node.id));
   function append(items, parentId, prefix) {
     const offset = Math.max(-1, ...nodes.filter(node => node.parentId === parentId).map(node => node.order || 0)) + 1;
     items.forEach((item, index) => {

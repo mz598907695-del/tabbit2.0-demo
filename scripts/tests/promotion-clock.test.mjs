@@ -2,11 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPromotionClock } from '../../src/personalized-home-2-0/promotion-clock.js';
 
-function setup({ count = 3, progress = false } = {}) {
+function setup({ count = 3, progress = false, duration } = {}) {
   let time = 0, id = 0, frameRequests = 0;
   const timers = new Map(), frames = new Map(), slides = [], paints = [];
   const clock = createPromotionClock({
-    count, now: () => time, onIndexChange: index => slides.push(index),
+    count, duration, now: () => time, onIndexChange: index => slides.push(index),
     onProgress: progress ? (index, fraction) => paints.push([index, fraction]) : undefined,
     setTimer: (callback, delay) => { const key = ++id; timers.set(key, { callback, at: time + delay }); return key; },
     clearTimer: key => timers.delete(key),
@@ -67,4 +67,20 @@ test('one slide needs no inline timer; repeated start does not duplicate work', 
   const single = setup({ count: 1 }); single.clock.start(); assert.equal(single.timers.size, 0);
   const env = setup(); env.clock.start(); env.clock.start(); assert.equal(env.timers.size, 1);
   env.clock.dispose(); env.clock.start(); env.clock.select(2); assert.equal(env.timers.size, 0);
+});
+
+test('release guide loops one six-second illustration without turning the page', () => {
+  const env = setup({ count:1, duration:6000, progress:true });
+  env.clock.start();
+  env.advance(3000);
+  assert.deepEqual(env.paints.at(-1), [0, .5]);
+  env.clock.setPaused('hidden', true);
+  env.advance(9000);
+  assert.equal(env.frames.size, 0);
+  env.clock.setPaused('hidden', false);
+  env.advance(3000);
+  assert.deepEqual(env.paints.at(-1), [0, 0]);
+  assert.deepEqual(env.slides, [0]);
+  env.clock.dispose();
+  assert.equal(env.frames.size, 0);
 });

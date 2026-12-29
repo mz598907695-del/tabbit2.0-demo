@@ -1,4 +1,4 @@
-// User-prepared PNGs, copied byte-for-byte from Desktop/网站图标.
+// Local PNGs from Desktop/网站图标 and official site icons listed in manifest.json.
 // The eight unlabelled marks use user-authorized demo assignments; see manifest.json.
 export const processedSiteIcons: Record<string, string> = {
   "notion": "/site-icons/notion.png?v=08fe78013664",
@@ -28,6 +28,7 @@ export const processedSiteIcons: Record<string, string> = {
   "pinterest": "/site-icons/pinterest.png?v=3bcc59f22e7e",
   "slack": "/site-icons/slack.png?v=ae67a2cee25c",
   "github": "/site-icons/github.png?v=073f7063d17e",
+  "vercel": "/site-icons/vercel.png?v=527984385aaa",
   "yang": "/site-icons/yang.png?v=cee954428390",
   "grok": "/site-icons/grok.png?v=86cf72d3474b"
 };
@@ -86,6 +87,7 @@ const hostIcons: Record<string, string> = {
   "pinterest.com": "/site-icons/pinterest.png?v=3bcc59f22e7e",
   "slack.com": "/site-icons/slack.png?v=ae67a2cee25c",
   "github.com": "/site-icons/github.png?v=073f7063d17e",
+  "vercel.com": processedSiteIcons.vercel,
   "yang.design": "/site-icons/yang.png?v=cee954428390",
   "grok.com": "/site-icons/grok.png?v=86cf72d3474b"
 };

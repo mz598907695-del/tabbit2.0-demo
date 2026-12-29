@@ -1,10 +1,13 @@
 import { ChoicePopover } from "../browser/BrowserMenus";
 import { SpaceContext } from "../browser/SpaceContext";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ReleaseGuideContext } from '../updates/AutoUpdate';
 import { BROWSER_LAYOUT_SETTLED_EVENT, isBrowserLayoutChanging } from '../browserLayoutMotion';
 import { PaletteIcon } from './PaletteIcon';
 import { PromotionCarousel } from './PromotionCarousel';
 import { PageIndicator } from './PageIndicator';
+
+const ReleaseGuide = lazy(() => import('../updates/ReleaseGuide'));
 
 export function ThemeEntry({ triggerRef, expanded, onClick }) {
   const [settling, setSettling] = useState(false);
@@ -67,10 +70,20 @@ function DemoPlanSwitch() {
   </div>;
 }
 
-export default function HomeControls({ showPlanSwitch, promotionProps, pageProps, announcement }) {
+export default function HomeControls({ showPlanSwitch, showReleaseGuide, promotionProps, pageProps, announcement }) {
+  const guide = useContext(ReleaseGuideContext);
+  // Finishing the tour should leave the corner clear until the user returns.
+  const [finishedHere, setFinishedHere] = useState(false);
+  useEffect(() => { if (!showPlanSwitch) setFinishedHere(false); }, [showPlanSwitch]);
   return <>
     {showPlanSwitch && <DemoPlanSwitch/>}
-    {promotionProps && <aside className="corner-promotion" aria-label="首页活动">
+    {showReleaseGuide && guide && <Suspense fallback={null}>
+      <ReleaseGuide page={guide.page} select={next => {
+        if (next === null) setFinishedHere(true);
+        guide.select(next);
+      }}/>
+    </Suspense>}
+    {!guide && !finishedHere && promotionProps && <aside className="corner-promotion" aria-label="首页活动">
       <PromotionCarousel {...promotionProps}/>
     </aside>}
     {pageProps && <PageIndicator {...pageProps}/>}

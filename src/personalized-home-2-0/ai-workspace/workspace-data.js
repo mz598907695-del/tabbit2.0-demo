@@ -62,10 +62,10 @@ export const INITIAL_DATA = {
   bookmarks: [
     { id: 'bookmark-1', title: 'Anthropic · Claude', description: '帮助思考、写作与创造的 AI 助手', type: 'AI', domain: 'claude.ai', date: '今天' },
     { id: 'bookmark-2', title: 'OpenAI · Codex', description: '从想法到实现的协作工具', type: 'AI', domain: 'openai.com', date: '昨天' },
-    { id: 'bookmark-3', title: '设计的日常', description: '观察身边微小而重要的设计', type: '设计', domain: 'design.example', date: '昨天' },
-    { id: 'bookmark-4', title: '首页 2.0 项目资料', description: '需求、评审与交付记录', type: '工作', domain: 'project.example', date: '10 月 21 日' },
-    { id: 'bookmark-5', title: '学习如何学习', description: '建立更适合自己的学习方法', type: '学习', domain: 'learn.example', date: '10 月 20 日' },
-    { id: 'bookmark-6', title: '界面设计的细节', description: '关于间距、层级和反馈', type: '设计', domain: 'design.example', date: '10 月 19 日' },
+    { id: 'bookmark-3', title: '设计的日常', description: '观察身边微小而重要的设计', type: '设计', domain: 'www.designboom.com', url: 'https://www.designboom.com/design/', date: '昨天' },
+    { id: 'bookmark-4', title: '首页 2.0 项目资料', description: '需求、评审与交付记录', type: '工作', domain: 'www.atlassian.com', url: 'https://www.atlassian.com/software/confluence/templates/product-requirements', date: '10 月 21 日' },
+    { id: 'bookmark-5', title: '学习如何学习', description: '建立更适合自己的学习方法', type: '学习', domain: 'www.coursera.org', url: 'https://www.coursera.org/learn/learning-how-to-learn', date: '10 月 20 日' },
+    { id: 'bookmark-6', title: '界面设计的细节', description: '关于间距、层级和反馈', type: '设计', domain: 'www.nngroup.com', url: 'https://www.nngroup.com/articles/ten-usability-heuristics/', date: '10 月 19 日' },
   ],
   shares: [
     { id: 'share-1', title: 'AI 工具交互方式对比', description: '一份可以继续讨论的研究摘要', type: 'chat', date: '今天 11:20', views: 12, enabled: true },
@@ -93,10 +93,26 @@ export function filterWorkspaceItems(items, { filter = 'all', query = '', kind =
   if (sort === 'oldest') result = [...result].reverse();
   return result;
 }
+// v1 stored only the placeholder domain. The v2 library also stored its normalized URL.
+const placeholderDomains = {
+  'bookmark-3': 'design.example', 'bookmark-4': 'project.example',
+  'bookmark-5': 'learn.example', 'bookmark-6': 'design.example',
+};
+export function upgradeSampleBookmark(item) {
+  const domain = placeholderDomains[item?.id];
+  if (!domain || item.domain !== domain || item.updatedAt || item.deletedAt ||
+      (item.url && item.url !== `https://${domain}/`)) return item;
+  const sample = INITIAL_DATA.bookmarks.find(entry => entry.id === item.id && entry.title === item.title);
+  return sample ? { ...item, domain: sample.domain, url: sample.url } : item;
+}
+
 export function readWorkspaceData() {
   try {
     const saved = JSON.parse(localStorage.getItem('personalized-home-2-0-ai-workspace-demo-v1') || 'null');
-    if (saved && Object.keys(INITIAL_DATA).every(key => Array.isArray(saved[key]))) return mergeConversationDemoData(mergeOutputDemoData(saved));
+    if (saved && Object.keys(INITIAL_DATA).every(key => Array.isArray(saved[key]))) {
+      saved.bookmarks = saved.bookmarks.map(upgradeSampleBookmark);
+      return mergeConversationDemoData(mergeOutputDemoData(saved));
+    }
   } catch { /* Storage may be unavailable. */ }
   return mergeConversationDemoData(mergeOutputDemoData(structuredClone(INITIAL_DATA)));
 }

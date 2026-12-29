@@ -605,6 +605,7 @@ export function App({ hostActive = true } = {}) {
     >
       <div className="tb-composer-scroll-glass" aria-hidden="true"><span /></div>
       <HomeContent
+        active={hostActive && !widgetAI && !aiWorkspaceBusy}
         pageWidth={preferences.pageWidth}
         showShortcuts={preferences.shortcuts}
         onToggleShortcuts={() => setModuleVisible(!preferences.shortcuts)}
@@ -617,7 +618,7 @@ export function App({ hostActive = true } = {}) {
         }}
         promotionProps={preferences.promotion && preferences.promotionStyle === 'inline' ? promotionProps : null}
         boardProps={{
-          ref: boardRef, visible: preferences.shortcuts, active: hostActive && !widgetAI && !aiWorkspaceBusy,
+          ref: boardRef, visible: preferences.shortcuts,
           showEmptyHint: true,
           editing: boardEditing, overlayBlocked: Boolean(aiWorkspaceBusy || composerOpen || dialog || pageActionsOpen || pageManagerOpen || pageContextOpen),
           onPageContextMenu: event => pageContextRef.current?.open(event),
@@ -642,6 +643,7 @@ export function App({ hostActive = true } = {}) {
       />
       <HomeControls
         showPlanSwitch={hostActive && !widgetAI && !themeOpen && !aiWorkspaceBusy}
+        showReleaseGuide={hostActive && !widgetAI && !themeOpen && !aiWorkspaceBusy && !boardEditing && !dialog && !pageManagerOpen && !composerOpen}
         promotionProps={preferences.promotion && preferences.promotionStyle === 'card' ? promotionProps : null}
         pageProps={!widgetAI ? {
           ref: pageIndicatorRef,

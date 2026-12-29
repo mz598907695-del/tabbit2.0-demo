@@ -11,7 +11,7 @@ import { initializeDemoDefaults } from "./demoDefaults";
 import { applyExistingTokenMode, readWindowAppearance } from "./windowAppearance";
 import { reflectPageActivity } from "./pageActivity";
 import { prepareOfficialWallpaperMedia } from "./personalized-home-2-0/themes/officialWallpapers";
-import AutoUpdate from './updates/AutoUpdate';
+import AutoUpdate, { ReleaseGuideProvider } from './updates/AutoUpdate';
 
 function ChatWindow() {
   const wallpaper = React.useSyncExternalStore(subscribeChat,readChatWallpaper);
@@ -33,7 +33,9 @@ if (detachedChat) {
 
   root.render(
     <React.StrictMode>
-      <App initialSpace={initialSpace}/>
+      <ReleaseGuideProvider main={!initialSpace}>
+        <App initialSpace={initialSpace}/>
+      </ReleaseGuideProvider>
       {!initialSpace && <AutoUpdate/>}
     </React.StrictMode>,
   );

@@ -4,6 +4,7 @@ import { useWindBrandMotion } from './themes/useWindBrandMotion';
 import WorkspaceBoard from './board/WorkspaceBoard';
 import { PromotionInlineCarousel } from './PromotionInlineCarousel';
 import { brandMarkColor } from '../spaceColors';
+import { UpdateNotice } from '../updates/AutoUpdate';
 
 function BrandMark({ spaceColor }) {
   const color = brandMarkColor(spaceColor);
@@ -11,11 +12,12 @@ function BrandMark({ spaceColor }) {
   return <span className="brand-mark brand-mark-default" aria-hidden="true" />;
 }
 
-export default function HomeContent({ pageWidth, showShortcuts, onToggleShortcuts, spaceColor = '#f2f7ff', wallpaper, composerProps, promotionProps, boardProps }) {
+export default function HomeContent({ active, pageWidth, showShortcuts, onToggleShortcuts, spaceColor = '#f2f7ff', wallpaper, composerProps, promotionProps, boardProps }) {
   const windRef = useRef(null);
   useWindBrandMotion(windRef, wallpaper);
   return <div className="home-scroll" data-tauri-drag-region>
     <section className="home-content" data-tauri-drag-region data-page-width={pageWidth} aria-label="搜索和常用网站">
+      {active && <UpdateNotice/>}
       <button
         type="button" className="brand-toggle" aria-label="显示快捷方式与小组件"
         aria-pressed={showShortcuts} onClick={onToggleShortcuts}
@@ -27,7 +29,7 @@ export default function HomeContent({ pageWidth, showShortcuts, onToggleShortcut
       <div className="home-feed" data-tauri-drag-region>
         <Composer {...composerProps} home/>
         {promotionProps && <PromotionInlineCarousel {...promotionProps}/>}
-        <WorkspaceBoard {...boardProps}/>
+        <WorkspaceBoard {...boardProps} active={active}/>
       </div>
     </section>
   </div>;

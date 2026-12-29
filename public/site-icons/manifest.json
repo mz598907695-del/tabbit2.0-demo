@@ -298,5 +298,15 @@
     "demoAssignment": false,
     "sha256": "86cf72d3474b9b084b28b12af0a8b874ba6aea59c146602435daa8fd6ef4390b",
     "url": "/site-icons/grok.png?v=86cf72d3474b"
+  },
+  {
+    "source": "https://assets.vercel.com/image/upload/q_auto/front/favicon/vercel/apple-touch-icon-180x180.png",
+    "site": "vercel",
+    "hosts": [
+      "vercel.com"
+    ],
+    "demoAssignment": false,
+    "sha256": "527984385aaadb1ee0cebafc3d2c3873fbea854bb41817982d24f0e31b0f931e",
+    "url": "/site-icons/vercel.png?v=527984385aaa"
   }
 ]

@@ -26,6 +26,7 @@ import './composer-colors.css';
 import './home-composer.css';
 
 const INLINE_PANEL_LABELS = { add: '添加参考内容' };
+const MULTI_TASK_COMMAND = '执行多个任务';
 
 const homeHints = ['问答搜索，快速浏览或跳转网页', '与选中的模型对话', '输入@引用网页或上传文件', '输入 / 唤起妙招', '访问网址'];
 
@@ -46,8 +47,9 @@ function HomeInputHint() {
 
 export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOverlayChange, externalOverlayOpen = false, initialSkill = null, initialQuery = '', initialDraft = null, simple = false, conversation = false, home = conversation }, ref) {
   const id = useId();
-  const { startAgentTask } = useContext(SpaceContext);
-  const [query, setQuery] = useState(initialDraft?.query ?? initialQuery);
+  const { plan, startAgentTask } = useContext(SpaceContext);
+  const demoPrompt = home && !conversation && !simple && !onHandoff && startAgentTask ? MULTI_TASK_COMMAND : '';
+  const [query, setQuery] = useState(initialDraft?.query ?? (initialQuery || demoPrompt));
   const [skill, setSkill] = useState(initialDraft ? initialDraft.skill : initialSkill);
   const skillRef = useRef(null);
   const [skillWidth, setSkillWidth] = useState(0);
@@ -89,6 +91,12 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
   callbackRef.current = onOverlayChange;
   const anyOverlay = Boolean(overlay || commandEditor || filePickerOpen);
   const canSend = Boolean(skill || query.trim() || attachments.length || references.length);
+  const previousPlan = useRef(plan);
+  useLayoutEffect(() => {
+    if (previousPlan.current === plan) return;
+    previousPlan.current = plan;
+    if (demoPrompt && !canSend && !query) setQuery(demoPrompt);
+  }, [plan, demoPrompt, canSend, query]);
   const selectedProject = projects.find(project => project.id === selectedProjectId);
   const taskMode = mode === '任务';
   const inlineKind = INLINE_PANEL_LABELS[overlay] ? overlay : null;
@@ -116,10 +124,10 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
       objectUrls.current.forEach(url => URL.revokeObjectURL(url));
       objectUrls.current.clear();
       changeFiles([]); setReferences([]); setSkill(null); setMode('对话');
-      closeOverlays(); fillPrompt(prompt);
+      closeOverlays(); fillPrompt(prompt || demoPrompt);
     },
     applySkill: next => { setSkill(next); setMode('对话'); closeOverlays(); requestAnimationFrame(focusInput); },
-  }), []);
+  }), [demoPrompt]);
 
   useEffect(() => { onOverlayChange?.(anyOverlay); }, [anyOverlay, onOverlayChange]);
   useLayoutEffect(() => {
@@ -355,7 +363,7 @@ export const Composer = forwardRef(function Composer({ onSubmit, onHandoff, onOv
     event?.preventDefault();
     if (compositionRef.current || !canSend) { focusInput(); return; }
     const command = query.trim();
-    const taskCount = command === '执行多个任务' ? 4 : command === '执行任务' ? 1 : 0;
+    const taskCount = command === MULTI_TASK_COMMAND ? 4 : command === '执行任务' ? 1 : 0;
     if (taskCount && startAgentTask && !simple && !onHandoff && !skill && !filesRef.current.length && !references.length) {
       closeOverlays();
       setQuery('');

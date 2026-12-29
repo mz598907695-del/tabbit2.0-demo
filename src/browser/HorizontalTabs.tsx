@@ -362,7 +362,13 @@ function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }:
     setClosingTab(id);
   };
   const finishClose = (id: string) => {
+    if (closingTab !== id) return;
     websites.close(id);
+    if (enteringTabs.has(id)) setEnteringTabs(current => {
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
     const index = normalTabs.indexOf(id);
     const remaining = tabs.filter((tab) => tab !== id);
     setTabs(remaining);
@@ -370,6 +376,13 @@ function HorizontalTabContents({ selectedTab, setSelectedTab, spaceId, active }:
     if (selectedTab === id) setSelectedTab(remainingTabs[Math.min(index, remainingTabs.length - 1)] ?? remaining[0] ?? "");
     setClosingTab(null);
   };
+  useEffect(() => {
+    if (!closingTab) return;
+    // WebKit can suspend CSS animations while a script-opened tab closes.
+    // Normally animationend finishes the 70 ms transition and clears this timer.
+    const fallback = window.setTimeout(() => finishClose(closingTab), 250);
+    return () => window.clearTimeout(fallback);
+  }, [closingTab, selectedTab, tabs]);
   useEffect(() => {
     if (!active) return;
     const closeCurrent = () => {

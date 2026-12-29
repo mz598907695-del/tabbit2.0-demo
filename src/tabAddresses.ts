@@ -2,7 +2,7 @@ import { isAgentTab } from "./browser/tabs-data";
 import { tabSites } from "./favicons";
 
 const siteAddresses: Record<string, string> = {
-  yang: "https://yang.design/", grok: "https://grok.com/",
+  vercel: "https://vercel.com/", grok: "https://grok.com/",
   trickle: "https://trickle.so/", claude: "https://claude.ai/",
   purposetalent: "https://www.purposetalent.xyz/", x: "https://x.com/",
   nio: "https://www.nio.cn/", onvo: "https://www.onvo.cn/", notion: "https://www.notion.so/",

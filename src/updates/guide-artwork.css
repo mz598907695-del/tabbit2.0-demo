@@ -1,0 +1,421 @@
+/* A single light appearance for all three miniature browser scenes. */
+.guide-artwork {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+  color-scheme: light;
+  color: #1e2025;
+  --ms-border: #101a2d24;
+  --tapestry: url('./artwork/spaces.webp');
+  background: linear-gradient(0deg, #05070634, transparent 25%), var(--tapestry) center / cover no-repeat #363321;
+
+  &[data-scene="layout"] { --tapestry: url('./artwork/layout.webp'); }
+  &[data-scene="web"] { --tapestry: url('./artwork/web.webp'); }
+  .deck {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin: -60px 0 0 -130px;
+    width: 260px;
+    height: 120px;
+  }
+  .ms-haze {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg,#12130808 3%,#1a1b102e 33%,#1917086b 65%,#14150885 85%,#16180e2b);
+    backdrop-filter: blur(1.75px) saturate(106%);
+    -webkit-backdrop-filter: blur(1.75px) saturate(106%);
+    opacity: 0;
+    will-change: opacity;
+  }
+  .mini-space {
+    position: absolute;
+    width: 200px;
+    height: 120px;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+    border-radius: 6px;
+    backdrop-filter: blur(13px) saturate(133%);
+    -webkit-backdrop-filter: blur(13px) saturate(133%);
+  }
+  .mini-window {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 6px;
+    background: rgb(249 250 253/.82);
+    box-shadow: inset 0 0 0 .8px #ffffffba,0 0 0 .65px #1716122e,0 2px 6px #14110c1f,0 9px 28px -6px #14110845;
+    display: flex;
+    text-align: left;
+  }
+  .ms-side {
+    width: 62px;
+    flex: none;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 0 4px;
+  }
+  .ms-controls { display: flex; align-items: center; height: 20px; padding: 0 4px; gap: 2.5px; }
+  .ms-controls i { width: 4px; height: 4px; border-radius: 50%; background: #ff6058; }
+  .ms-controls i:nth-child(2) { background: #ffbd2e; }
+  .ms-controls i:last-of-type { background: #28c840; }
+  .ms-controls svg { width: 7px; height: 7px; stroke-width: 2.2; opacity: .61; margin-left: auto; }
+  .ms-tab {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4.5px;
+    height: 13px;
+    padding: 0 5px;
+    border-radius: 2.5px;
+    color: #292c33;
+  }
+  .ms-tab b { width: 26px; height: 3px; border-radius: 3px; background: #34384240; }
+  .ms-current b { background: #22273353; width: 23px; }
+  .ms-tab:nth-of-type(2) b { width: 19px; }
+  .ms-tab:nth-of-type(3) b { width: 28px; }
+  .ms-tab:nth-of-type(4) b { width: 23px; }
+  .ms-tab:nth-of-type(5) b { width: 17px; }
+  .ms-current { background: #ffffffd9; box-shadow: 0 .5px 2px #00000010; }
+  .ms-tab img, .ms-current i { height: 7px; width: 7px; object-fit: contain; flex: none; }
+  .ms-current i, .ms-logo {
+    background: currentColor;
+    -webkit-mask: url('/personalized-home-2-0/asset/icons/tabbit-solid.svg') center/contain no-repeat;
+    mask: url('/personalized-home-2-0/asset/icons/tabbit-solid.svg') center/contain no-repeat;
+  }
+  .ms-current i { opacity: .65; }
+  .ms-switch {
+    position: absolute;
+    inset: 97px auto auto 4.5px;
+    display: grid;
+    grid-template-columns: 11px 11px 11px 2.5px 16px;
+    height: 18px;
+    justify-items: center;
+    align-items: center;
+  }
+  .ms-switch img { width: 10.5px; height: 10.5px; }
+  .ms-switch i { width: 2.8px; height: 2.8px; border-radius: 50%; background: #25251c40; }
+  .ms-switch span {
+    grid-column: 5;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 3.5px;
+    background: rgb(12 12 18/calc(.10 * var(--active,0)));
+    color: #1c2025;
+  }
+  .ms-switch svg { width: 10px; height: 10px; fill: currentColor; stroke: none; }
+  .ms-page {
+    position: relative;
+    flex: 1;
+    background: #fff;
+    margin: 3px 3px 3px 0;
+    border-radius: 3.5px;
+    box-shadow: 0 0 0 .65px var(--ms-border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .ms-tools {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    height: 15px;
+    box-shadow: 0 .5px 0 #20253a1a;
+    padding: 0 5px;
+  }
+  .ms-tools svg { width: 5.5px; height: 5.5px; opacity: .6; stroke-width: 2; }
+  .ms-tools b { height: 5.5px; flex: 1; background: #e7eaf0; border-radius: 9px; margin: 0 2px; }
+  .ms-tools i {
+    height: 6px;
+    width: 6px;
+    border-radius: 50%;
+    background: linear-gradient(160deg,#4c5044 25%,#cb9d7c 60%,#fbe0bb);
+  }
+  .ms-center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding-bottom: 3px;
+  }
+  .ms-logo { width: 14px; height: 14px; color: #24242842; }
+  .ms-composer {
+    width: 104px;
+    height: 23px;
+    display: flex;
+    align-items: end;
+    gap: 2px;
+    padding: 4px;
+    position: relative;
+    background: #fff;
+    box-shadow: 0 0 0 .65px #131b321c,0 2px 6px #151b2409;
+    border-radius: 4px;
+  }
+  .ms-composer b {
+    width: 40px;
+    height: 2px;
+    background: #161c2c18;
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    border-radius: 4px;
+  }
+  .ms-composer span { display: flex; align-items: center; gap: 3px; opacity: .62; }
+  .ms-composer svg { width: 5px; height: 5px; }
+  .ms-composer i {
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+    background: #151619;
+    color: #fff;
+    width: 7px;
+    height: 7px;
+    margin-left: auto;
+  }
+  .ms-composer i svg { stroke-width: 2.4; }
+  .ms-sites { display: flex; gap: 5px; }
+  .ms-sites img {
+    height: 12px;
+    width: 12px;
+    border-radius: 2.75px;
+    padding: 2px;
+    box-shadow: 0 0 0 .6px #14150b1f;
+    object-fit: contain;
+    background: #fff;
+  }
+  .ms-name { position: absolute; top: 89px; display: grid; place-items: center; width: 20px; height: 20px; }
+  .ms-name img { width: 18px; height: 18px; filter: drop-shadow(0 1px 1.5px #130f0d33); }
+  .ms-outline {
+    position: absolute;
+    top: 60px;
+    z-index: 4;
+    pointer-events: none;
+    width: 75px;
+    height: 48px;
+    transform: translate(-50%,-50%);
+    border: 1.5px solid #fff;
+    border-radius: 5.5px;
+    box-shadow: inset 0 .5px 3px #3029162e,0 0 0 .5px #1d190e2e,0 2px 6px #15130733;
+  }
+  .ms-menu, .ms-tip {
+    backdrop-filter: blur(11px) saturate(146%);
+    -webkit-backdrop-filter: blur(11px) saturate(146%);
+    box-shadow: 0 2px 7px -1px #08090524,inset 0 0 0 .5px #ffffff4f;
+  }
+  .ms-menu {
+    display: flex;
+    gap: 9px;
+    height: 22px;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    left: 50%;
+    top: 1px;
+    width: 70px;
+    background: rgb(255 255 255/.66);
+    color: #20201c;
+    border-radius: 6px;
+  }
+  .ms-menu svg { width: 10.5px; height: 10.5px; stroke-width: 1.95; }
+  .ms-tip {
+    position: absolute;
+    right: 149.6px;
+    top: 35px;
+    z-index: 5;
+    height: 23px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 7px;
+    background: rgb(20 21 24/.78);
+    border-radius: 5px;
+  }
+  .ms-tip img { height: 13px; width: 13px; }
+  .ms-cursor {
+    position: absolute;
+    z-index: 7;
+    top: 0;
+    left: 0;
+    width: 15px;
+    height: 18.75px;
+    transform-origin: 1px 1px;
+    filter: drop-shadow(0 1.25px 1.2px #0006);
+    will-change: transform;
+  }
+  .ms-touch {
+    position: absolute;
+    z-index: 6;
+    left: 0;
+    top: 0;
+    width: 19px;
+    height: 19px;
+    margin: -9.5px 0 0 -9.5px;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    will-change: transform,opacity;
+  }
+  &:not([data-scene="spaces"]) .mini-space { overflow: hidden; }
+  &:not([data-scene="spaces"]) .ms-page { position: absolute; inset: 3px 3px 3px auto; width: 135px; margin: 0; }
+  &[data-scene="web"] .ms-tools b { position: relative; height: 8px; overflow: hidden; background: #f1f2f5; }
+  &[data-scene="web"] .ms-tools b span {
+    position: absolute;
+    top: 2.75px;
+    left: 4px;
+    width: var(--typed,0px);
+    height: 2.5px;
+    border-radius: 2px;
+    background: #68707e9c;
+  }
+  &[data-scene="web"] .ms-tools b em {
+    position: absolute;
+    top: 1.5px;
+    left: calc(5.5px + var(--typed,0px));
+    height: 5px;
+    width: .8px;
+    background: #417aff;
+    opacity: var(--caret,0);
+    border-radius: 1px;
+  }
+  .web-article {
+    position: absolute;
+    inset: 15px 0 0;
+    display: flex;
+    align-items: stretch;
+    flex-direction: column;
+    padding: 0 10px;
+    background: #fff;
+  }
+  .web-head { height: 18px; display: flex; align-items: center; gap: 4px; }
+  .web-head i {
+    display: block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ea8764;
+    margin-right: auto;
+  }
+  .web-head b { height: 2px; width: 10px; border-radius: 2px; background: #27303947; }
+  .web-land {
+    position: relative;
+    height: 41px;
+    overflow: hidden;
+    border-radius: 3.5px;
+    background: linear-gradient(175deg,#f9d7ba,#ffc299);
+  }
+  .web-land i {
+    position: absolute;
+    top: 6px;
+    right: 20px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff6df;
+  }
+  .web-land:before, .web-land:after {
+    content: "";
+    position: absolute;
+    width: 112%;
+    height: 105%;
+    top: 47%;
+    border-radius: 50%;
+    transform: rotate(-11deg);
+    left: 20%;
+    background: #ea916e;
+    z-index: 1;
+  }
+  .web-land:after { background: #b04d44; transform: rotate(12deg); left: -32%; top: 57%; }
+  .web-copy { padding-top: 8px; display: flex; flex-direction: column; gap: 4px; align-items: start; }
+  .web-copy b { height: 4px; border-radius: 3px; background: #383b43bd; width: 51%; margin-bottom: 2px; }
+  .web-copy i { width: 92%; height: 2.5px; border-radius: 3px; background: #31384734; }
+  .web-copy i:last-child { width: 73%; }
+
+  /* Keep continuous corners on the same optical scale as the browser shell. */
+  @supports (corner-shape: superellipse(1.5)) {
+    .mini-space, .mini-window, .ms-page, .ms-outline, .ms-tab, .ms-switch span,
+    .ms-composer, .ms-sites img, .ms-menu, .ms-tip, .web-land {
+      corner-shape: superellipse(1.5);
+    }
+    .mini-space, .mini-window, .ms-menu { border-radius: 8.1px; }
+    .ms-page, .ms-switch span, .web-land { border-radius: 4.725px; }
+    .ms-outline { border-radius: 7.425px; }
+    .ms-tab { border-radius: 3.375px; }
+    .ms-composer { border-radius: 5.4px; }
+    .ms-sites img { border-radius: 3.713px; }
+    .ms-tip { border-radius: 6.75px; }
+  }
+
+  /* One continuous surface covers the address row, bookmarks and page. */
+  &[data-scene="layout"] .mini-window { background: rgb(245 248 253/.61); }
+  @media (prefers-reduced-transparency: reduce) {
+    .mini-window, &[data-scene="layout"] .mini-window, .ms-menu { background: #ececed; }
+    .ms-tip { background: #272723; }
+  }
+  &[data-scene="layout"] .ms-side, &[data-scene="layout"] .ms-controls { z-index: 1; }
+  &[data-scene="layout"] .ms-page { background: transparent; box-shadow: none; overflow: visible; display: block; }
+  &[data-scene="layout"] .ms-surface {
+    position: absolute;
+    inset: 32px 0 0;
+    background: #fff;
+    border-radius: inherit;
+    corner-shape: inherit;
+    box-shadow: 0 0 0 .55px #13213627,0 1.5px 4px #2025370f;
+  }
+  &[data-scene="layout"] .ms-tools, &[data-scene="layout"] .ms-bookmarks {
+    position: absolute;
+    right: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 5px;
+    box-shadow: 0 .5px 0 rgb(30 39 54 / calc(.13 * var(--divider,0)));
+  }
+  &[data-scene="layout"] .ms-tools { height: 18px; width: auto; gap: 4px; }
+  &[data-scene="layout"] .ms-tools b {
+    height: 10px;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0 4px;
+    border-radius: 6px;
+    margin: 0;
+    background: color-mix(in srgb,#ffffffac calc((1 - var(--field,0))*100%),#ecedf1);
+  }
+  &[data-scene="layout"] .ms-tools b span { height: 2px; width: 37%; background: #79818e70; border-radius: 4px; }
+  &[data-scene="layout"] .ms-tools b svg { width: 5px; height: 5px; stroke-width: 2.25; }
+  &[data-scene="layout"] .ms-tools b svg:last-child { margin-left: auto; }
+  &[data-scene="layout"] .ms-tools>svg { width: 6.5px; height: 6.5px; opacity: .78; }
+  &[data-scene="layout"] .ms-bookmarks { height: 14px; gap: 8px; }
+  &[data-scene="layout"] .ms-bookmarks span { display: flex; align-items: center; gap: 3px; }
+  &[data-scene="layout"] .ms-bookmarks img { width: 6.5px; height: 6.5px; object-fit: contain; }
+  &[data-scene="layout"] .ms-bookmarks b { height: 2.5px; width: 14px; border-radius: 5px; background: #343d4e4a; }
+  &[data-scene="layout"] .ms-bookmarks span:nth-child(2) b { width: 11px; }
+  &[data-scene="layout"] .ms-bookmarks span:nth-child(3) b { width: 17px; }
+  &[data-scene="layout"] .ms-bookmarks span:nth-child(4) b { width: 12px; }
+  &[data-scene="layout"] .ms-center { position: absolute; inset: 32px 0 0; gap: 6px; padding: 0; }
+  /* Keep the three page indicators visible over light UI when zoomed. */
+  &:not([data-scene="spaces"])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(0deg,rgba(12,18,29,.36),rgba(11,18,30,.18) 13px,transparent 36px);
+    opacity: var(--closeup,0);
+  }
+  &[data-scene="layout"] .ms-switch { opacity: calc(1 - var(--closeup,0)); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: guide-artwork-in 220ms ease;
+  }
+}
+
+@keyframes guide-artwork-in { from { opacity: 0; } }

@@ -1,4 +1,4 @@
-export type UpdatePhase = 'idle' | 'checking' | 'downloading' | 'ready' | 'installing' | 'installed' | 'current' | 'error';
+export type UpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'installing' | 'installed' | 'restarting' | 'current' | 'error';
 export interface UpdateState {
   phase: UpdatePhase;
   visible: boolean;

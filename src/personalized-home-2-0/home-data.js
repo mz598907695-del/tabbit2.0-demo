@@ -1,6 +1,6 @@
 import { processedSiteIconFor } from '../siteIcons';
 import notionIcon from '../assets/favicons/notion.webp';
-import yangIcon from '../assets/favicons/yang.webp';
+import { vercelShortcut } from './board/shortcut-catalog.js';
 import purposetalentIcon from '../assets/favicons/purposetalent.webp';
 import trickleIcon from '../assets/favicons/trickle.webp';
 import grokIcon from '../assets/favicons/grok.webp';
@@ -10,7 +10,7 @@ import onvoIcon from '../assets/favicons/onvo.webp';
 export const asset = (name) => `/personalized-home-2-0/asset/icons/${name}.svg`;
 const originalBrands = {
   notion: { image: notionIcon, url: "https://www.notion.so", service: "Notion" },
-  yang: { image: yangIcon, url: "https://yang.design", service: "yang" },
+  vercel: vercelShortcut,
   purposetalent: { image: purposetalentIcon, url: "https://www.purposetalent.xyz", service: "purposetalent" },
   trickle: { image: trickleIcon, url: "https://trickle.so", service: "trickle" },
   grok: { image: grokIcon, url: "https://grok.com", service: "Grok" },
@@ -64,7 +64,7 @@ export const initialShortcutPages = [
     name: "工作",
     items: [
       ["notion", "Notion"],
-      ["yang", "yang"],
+      [vercelShortcut.key, vercelShortcut.label],
       ["purposetalent", "purposetalent"],
       ["trickle", "trickle"],
       ["grok", "Grok"],
